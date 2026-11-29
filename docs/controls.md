@@ -21,7 +21,7 @@ In a browser tab, the browser keeps **⌘N** (**Ctrl+N**) for its own windows, s
 | Settings | **⌘,** | **Ctrl+,** |
 | Open Folder… | **⌘O** | **Ctrl+O** |
 | Close a window or the command menu | **⎋** | **Esc** |
-| Save or submit the open window, from any field in it (the same as its main button) | **⌘↩** | **Ctrl+Enter** |
+| Save or submit the open window, from any field in it (the same as its main button, unless that would overwrite something) | **⌘↩** | **Ctrl+Enter** |
 
 ## World Clock
 

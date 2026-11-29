@@ -525,6 +525,9 @@ test.describe('Keeping your data', () => {
     await expect(ask.getByRole('button', { name: 'Keep Mine' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(ask).toBeVisible();
+    // ⌘↩ never overwrites: only a click or Enter on the button itself does.
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(ask).toBeVisible();
     await ask.getByRole('button', { name: 'Keep Mine' }).click();
     await expect(ask).toBeHidden();
     await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
@@ -578,6 +581,9 @@ test.describe('Keeping your data', () => {
     await expect(ask.getByRole('button', { name: 'Restore' })).toBeFocused();
     await expect(ask.getByRole('listitem')).toHaveText(['Ironing']);
     await page.keyboard.press('Escape');
+    await expect(ask).toBeVisible();
+    // ⌘↩ never overwrites: only a click or Enter on the button itself does.
+    await page.keyboard.press('ControlOrMeta+Enter');
     await expect(ask).toBeVisible();
     await ask.getByRole('button', { name: 'Restore' }).click();
     await expect(card(page, /^Ironing, /)).toBeVisible();

@@ -429,6 +429,7 @@ function ConflictDialog({ app }: { readonly app: AppController }) {
   return (
     <Dialog
       title="Clock changed somewhere else"
+      destructive
       onClose={() => undefined}
       onSubmit={() => void app.session.keepMine().then(done, fail)}
       actions={
@@ -466,6 +467,7 @@ function RecoveryDialog({ app }: { readonly app: AppController }) {
   return (
     <Dialog
       title="Restore unsaved changes?"
+      destructive
       // Escape or a click outside must not throw the only copy away: only Discard does.
       onClose={() => undefined}
       onSubmit={() => app.session.restoreRecovered()}

@@ -17,6 +17,8 @@ export function Dialog(props: {
   readonly onSubmit?: () => void;
   /** Something that needs an answer now (the ringing sheet): an alert dialog to screen readers (PRD §16). */
   readonly alert?: boolean;
+  /** The main button deletes, overwrites or discards something: ⌘↩ never presses it, only a click or the button's own Enter. */
+  readonly destructive?: boolean;
 }) {
   const ref = useRef<HTMLFormElement>(null);
   const titleId = useId();
@@ -68,6 +70,7 @@ export function Dialog(props: {
           } else if (props.onSubmit && isSubmitKey(e)) {
             e.preventDefault();
             e.stopPropagation();
+            if (props.destructive) return;
             // Like a click: a disabled primary button submits nothing.
             const primary = ref.current?.querySelector<HTMLButtonElement>('button[type=submit]');
             if (!primary?.disabled) ref.current?.requestSubmit(primary ?? undefined);
