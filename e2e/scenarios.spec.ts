@@ -7,12 +7,27 @@ import {
   expect,
   newTimer,
   openApp,
+  notice,
   readClock,
   runCommand,
+  saved,
   test,
   watchErrors,
+  where,
   writeClock,
 } from './fixtures.ts';
+
+/** The world clocks' names, in order, read from each card's name ("Office, 9:00 AM, Today"). */
+const clockNames = (page: Page) =>
+  page
+    .getByRole('list', { name: 'World clocks' })
+    .getByRole('listitem')
+    .evaluateAll((els) =>
+      els.flatMap((e) => {
+        const label = e.getAttribute('aria-label') ?? '';
+        return label.includes(',') ? [label.split(',')[0]!] : [];
+      }),
+    );
 
 async function readStream(stream: NodeJS.ReadableStream): Promise<string> {
   let text = '';
@@ -77,28 +92,30 @@ test.describe('World Clock', () => {
 
     await office.focus();
     await page.keyboard.press('Alt+ArrowUp');
-    const names = page.getByRole('list', { name: 'World clocks' }).locator('.al-clock-name');
-    await expect(names).toHaveText(['Office', 'UTC', 'Sao Paulo']);
+    const names = () => clockNames(page);
+    await expect.poll(names).toEqual(['Office', 'UTC', 'Sao Paulo']);
     await page.keyboard.press('Delete');
-    await expect(names).toHaveText(['UTC', 'Sao Paulo']);
+    await expect.poll(names).toEqual(['UTC', 'Sao Paulo']);
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(names).toHaveText(['Office', 'UTC', 'Sao Paulo']);
+    await expect.poll(names).toEqual(['Office', 'UTC', 'Sao Paulo']);
 
     // Dragging a clock onto the right half of another puts it after that one.
     const sao = place(page, /^Sao Paulo/);
     const box = (await place(page, /^Office/).boundingBox())!;
     await sao.dragTo(place(page, /^Office/), { targetPosition: { x: box.width - 10, y: box.height / 2 } });
-    await expect(names).toHaveText(['Office', 'Sao Paulo', 'UTC']);
+    await expect.poll(names).toEqual(['Office', 'Sao Paulo', 'UTC']);
     await page.keyboard.press('ControlOrMeta+KeyZ');
-    await expect(names).toHaveText(['Office', 'UTC', 'Sao Paulo']);
+    await expect.poll(names).toEqual(['Office', 'UTC', 'Sao Paulo']);
 
     await page.keyboard.press('ControlOrMeta+KeyL');
-    await expect(page.locator('.al-clock-row')).toHaveCount(3);
+    await expect.poll(names).toHaveLength(3);
     // In the list, the top half of a row is before it.
     const utcRow = place(page, /^UTC/);
     await place(page, /^Sao Paulo/).dragTo(utcRow, { targetPosition: { x: 20, y: 4 } });
-    await expect(names).toHaveText(['Office', 'Sao Paulo', 'UTC']);
-    await expect(page.locator('.al-face')).toHaveCount(0);
+    await expect.poll(names).toEqual(['Office', 'Sao Paulo', 'UTC']);
+    await expect(
+      page.getByRole('list', { name: 'World clocks' }).locator('svg[viewBox="0 0 100 100"]'),
+    ).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });
@@ -129,8 +146,8 @@ test.describe('Alarms', () => {
     await openApp(page);
     await page.keyboard.press('ControlOrMeta+Digit3');
     await expect(page.getByText('No alarms.')).toBeVisible();
-    await expect(page.locator('.al-empty-hint')).toContainText(/Press .+ for a new one/);
-    await page.locator('.al-empty').getByRole('button', { name: 'New Alarm' }).click();
+    await expect(page.getByText(/Press .+ for a new one/)).toBeVisible();
+    await page.getByRole('tabpanel').getByRole('button', { name: 'New Alarm', exact: true }).click();
     await expect(
       page.getByRole('dialog', { name: 'New Alarm' }).getByRole('textbox', { name: /^Time/ }),
     ).toBeFocused();
@@ -144,12 +161,14 @@ test.describe('Alarms', () => {
     const sheet = page.getByRole('alertdialog', { name: 'Stand up · 9:05 AM' });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Snooze 9 min' })).toBeVisible();
+    // Keys go to the sheet once it has focus, as they do for someone who sees it come up.
+    await expect(sheet.getByRole('button', { name: 'Stop' })).toBeFocused();
     await page.keyboard.press('KeyS');
     await expect(sheet).toBeHidden();
-    await expect(page.locator('.al-notice')).toContainText('Snoozed “Stand up” until 9:14');
+    await expect(notice(page)).toContainText('Snoozed “Stand up” until 9:14');
     await page.clock.runFor(9 * 60_000);
     const again = page.getByRole('alertdialog', { name: 'Stand up · 9:14 AM' });
-    await expect(again).toBeVisible();
+    await expect(again.getByRole('button', { name: 'Stop' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(again).toBeHidden();
     await expect(alarm(page, /^Stand up, 9:05 AM, .*, off$/)).toBeVisible();
@@ -261,7 +280,7 @@ test.describe('Alarms', () => {
     await alarmEditor.getByRole('checkbox', { name: 'Snooze' }).focus();
     await page.keyboard.press('ControlOrMeta+Enter');
     await expect(alarmEditor).toBeVisible();
-    await expect(alarmEditor.locator('.al-error-text')).toBeVisible();
+    await expect(alarmEditor.getByText(/^Type a time like/)).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -300,7 +319,7 @@ test.describe('Stopwatch', () => {
     const laps = page.getByRole('list', { name: 'Laps' }).getByRole('listitem');
     await expect(laps).toHaveCount(2);
     await expect(laps.last()).toContainText('Lap 1');
-    await expect(page.locator('.al-dial-label')).toHaveText('grey hand: this lap');
+    await expect(page.getByText('grey hand: this lap', { exact: true })).toBeVisible();
     await page.keyboard.press('KeyR');
     await expect(page.getByText('Stopwatch stopped at 00:00')).toBeAttached();
     expect(errors).toEqual([]);
@@ -315,7 +334,7 @@ test.describe('Timers', () => {
     await page.clock.runFor(61_000);
     await page.keyboard.press('Escape');
     await page.clock.fastForward(3 * 24 * 60 * 60_000);
-    const status = page.locator('.al-timer-status', { hasText: 'Done 3 days ago' });
+    const status = page.getByText('Done 3 days ago', { exact: true });
     await expect(status).toBeVisible();
     // Nothing paints over the status, and its corners sit inside the ring's circle, clear of the stroke.
     const clear = await status.evaluate((el) => {
@@ -332,7 +351,7 @@ test.describe('Timers', () => {
       return ends.every((hit) => el.contains(hit)) && corners.every((d) => d < inner - 4);
     });
     expect(clear).toBe(true);
-    await expect(page.locator('.al-timer-done .al-ring-left')).toHaveAttribute('stroke-dashoffset', '0');
+    await expect(card(page, /, done$/).locator('circle[stroke-dashoffset="0"]')).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 
@@ -374,7 +393,9 @@ test.describe('Timers', () => {
     await openApp(page);
     await page.keyboard.press('ControlOrMeta+Digit1');
     await expect(card(page, /^New timer$/)).toBeVisible();
-    await expect(page.locator('.al-timer')).toHaveCount(0);
+    await expect(
+      page.getByRole('list', { name: 'Timers' }).getByRole('listitem', { name: /, / }),
+    ).toHaveCount(0);
     await newTimer(page, '3m', 'Pasta');
     await expect(card(page, /^Pasta, 3 minutes left$/)).toBeVisible();
     await page.clock.runFor(60_000);
@@ -386,7 +407,7 @@ test.describe('Timers', () => {
     await expect(card(page, paused)).toBeVisible();
     await page.keyboard.press('Delete');
     await expect(card(page, /^Pasta/)).toHaveCount(0);
-    await expect(page.locator('.al-notice')).toHaveText('Deleted “Pasta”.Undo');
+    await expect(notice(page)).toHaveText('Deleted “Pasta”.Undo');
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(card(page, paused)).toBeVisible();
     expect(errors).toEqual([]);
@@ -464,6 +485,19 @@ test.describe('Ringing', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Esc stops the ringing sheet too', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await newTimer(page, '1m', 'Eggs');
+    await page.clock.runFor(61_000);
+    const sheet = page.getByRole('alertdialog', { name: 'Eggs · Timer done' });
+    await expect(sheet.getByRole('button', { name: 'Stop' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(card(page, /^Eggs, done$/)).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('the ringing sheet comes in front of an open dialog, which is still there after Stop', async ({
     page,
   }) => {
@@ -485,7 +519,7 @@ test.describe('Keeping your data', () => {
   test('timers are in clock.json, survive a reload and pick up changes made elsewhere', async ({ page }) => {
     await openApp(page);
     await newTimer(page, '10m', 'Laundry');
-    await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
+    await expect(saved(page)).toBeAttached();
     const data = await readClock(page);
     expect(data?.timers).toHaveLength(1);
     await page.reload();
@@ -498,7 +532,7 @@ test.describe('Keeping your data', () => {
   test('a change made here while another window changed the file is merged with it', async ({ page }) => {
     await openApp(page);
     await newTimer(page, '10m', 'Laundry');
-    await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
+    await expect(saved(page)).toBeAttached();
     const data = await readClock(page);
     const timers = (data?.timers ?? []) as { label: string }[];
     await writeClock(
@@ -507,16 +541,16 @@ test.describe('Keeping your data', () => {
       { reload: false },
     );
     await runCommand(page, 'Pause All Timers');
-    await expect(page.locator('.al-notice')).toContainText('Merged with changes made elsewhere.');
+    await expect(notice(page)).toContainText('Merged with changes made elsewhere.');
     await expect(card(page, /^Dishes, .*paused/i)).toBeVisible();
-    const saved = (await readClock(page))?.timers as { label: string; state: string }[];
-    expect(saved.map((t) => [t.label, t.state])).toEqual([['Dishes', 'paused']]);
+    const onDisk = (await readClock(page))?.timers as { label: string; state: string }[];
+    expect(onDisk.map((t) => [t.label, t.state])).toEqual([['Dishes', 'paused']]);
   });
 
   test('when both sides changed the same timer, Keep Mine and Use Theirs choose', async ({ page }) => {
     await openApp(page);
     await newTimer(page, '10m', 'Laundry');
-    await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
+    await expect(saved(page)).toBeAttached();
     const data = await readClock(page);
     await writeClock(page, { ...data, timers: [] }, { reload: false });
     await runCommand(page, 'Pause All Timers');
@@ -530,7 +564,7 @@ test.describe('Keeping your data', () => {
     await expect(ask).toBeVisible();
     await ask.getByRole('button', { name: 'Keep Mine' }).click();
     await expect(ask).toBeHidden();
-    await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
+    await expect(saved(page)).toBeAttached();
     expect(((await readClock(page))?.timers as unknown[]).length).toBe(1);
 
     await writeClock(page, { ...(await readClock(page)), timers: [] }, { reload: false });
@@ -540,17 +574,17 @@ test.describe('Keeping your data', () => {
     await ask.getByRole('button', { name: 'Use Theirs' }).click();
     await expect(ask).toBeHidden();
     await expect(card(page, /^Laundry, /)).toBeHidden();
-    await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
+    await expect(saved(page)).toBeAttached();
     expect((await readClock(page))?.timers).toEqual([]);
   });
 
   test('a file from a newer Alarmony is shown read-only and left as it is', async ({ page }) => {
     await openApp(page);
     await newTimer(page, '10m', 'Laundry');
-    await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
+    await expect(saved(page)).toBeAttached();
     const newer = { ...(await readClock(page)), format: 99 };
     await writeClock(page, newer);
-    await expect(page.locator('.al-notice')).toContainText('made by a newer Alarmony');
+    await expect(notice(page)).toContainText('made by a newer Alarmony');
     await expect(card(page, /^Laundry, /)).toBeVisible();
     await page.keyboard.press('ControlOrMeta+k');
     await commandMenu(page).getByRole('combobox').fill('Pause All Timers');
@@ -561,9 +595,9 @@ test.describe('Keeping your data', () => {
     await page.keyboard.press('Escape');
     await expect(card(page, /^Laundry, .*paused/i)).toBeHidden();
     expect((await readClock(page))?.format).toBe(99);
-    await expect(page.locator('.al-where')).toHaveText('Stored in this browser');
+    await expect(where(page, 'Stored in this browser')).toBeVisible();
     // The presets can't start a timer, and look it.
-    const chip = page.locator('.al-quick-start').first();
+    const chip = page.getByRole('list', { name: 'Start a timer' }).getByRole('button').first();
     await expect(chip).toBeDisabled();
     await expect(chip).toHaveCSS('opacity', '0.5');
   });
@@ -571,7 +605,7 @@ test.describe('Keeping your data', () => {
   test('unsaved changes from last time come back, and only Discard throws them away', async ({ page }) => {
     await openApp(page);
     await newTimer(page, '10m', 'Laundry');
-    await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
+    await expect(saved(page)).toBeAttached();
     const data = await readClock(page);
     const timers = (data?.timers ?? []) as { label: string }[];
     const unsaved = { ...data, timers: timers.map((t) => ({ ...t, label: 'Ironing' })) };
@@ -594,7 +628,7 @@ test.describe('Keeping your data', () => {
   test('Export downloads clock.json, and Import replaces the clock until Undo', async ({ page }) => {
     await openApp(page);
     await newTimer(page, '10m', 'Laundry');
-    await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
+    await expect(saved(page)).toBeAttached();
     const download = page.waitForEvent('download');
     await runCommand(page, 'Export clock.json');
     const file = await download;
@@ -614,8 +648,8 @@ test.describe('Keeping your data', () => {
       buffer: Buffer.from(JSON.stringify(other)),
     });
     await expect(card(page, /^Dishes, /)).toBeVisible();
-    await expect(page.locator('.al-notice')).toContainText('Imported clock.json.');
-    await page.locator('.al-notice').getByRole('button', { name: 'Undo' }).click();
+    await expect(notice(page)).toContainText('Imported clock.json.');
+    await notice(page).getByRole('button', { name: 'Undo' }).click();
     await expect(card(page, /^Laundry, /)).toBeVisible();
   });
 
@@ -629,16 +663,16 @@ test.describe('Keeping your data', () => {
     });
     await openApp(page);
     await newTimer(page, '10m', 'Laundry');
-    await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
+    await expect(saved(page)).toBeAttached();
     const loaded = page.waitForEvent('load');
     await runCommand(page, 'Open Folder');
     await loaded;
     await page.getByRole('tablist', { name: 'Clock' }).waitFor();
-    await expect(page.locator('.al-where')).toHaveText('picked');
+    await expect(where(page, 'picked')).toBeVisible();
     await expect(card(page, /^Laundry, /)).toBeVisible();
 
     await newTimer(page, '5m', 'Tea');
-    await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
+    await expect(saved(page)).toBeAttached();
     const inFolder = await page.evaluate(async () => {
       const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('picked');
       const text = await (await (await dir.getFileHandle('clock.json')).getFile()).text();
@@ -651,7 +685,7 @@ test.describe('Keeping your data', () => {
     await runCommand(page, 'Use This Browser');
     await back;
     await page.getByRole('tablist', { name: 'Clock' }).waitFor();
-    await expect(page.locator('.al-where')).toHaveText('Stored in this browser');
+    await expect(where(page, 'Stored in this browser')).toBeVisible();
     await expect(card(page, /^Tea, /)).toBeVisible();
   });
 
@@ -668,7 +702,7 @@ test.describe('Keeping your data', () => {
       });
     });
     await openApp(page);
-    await expect(page.locator('.al-notice')).toContainText('nothing here is saved after the tab closes');
+    await expect(notice(page)).toContainText('nothing here is saved after the tab closes');
     await newTimer(page, '10m', 'Laundry');
     await expect(card(page, /^Laundry, /)).toBeVisible();
   });
@@ -683,7 +717,7 @@ test.describe('Keeping your data', () => {
     const errors = watchErrors(page);
     await openApp(page);
     await newTimer(page, '10m', 'Laundry');
-    await expect(page.locator('.al-save')).toHaveClass(/al-save-saved/);
+    await expect(saved(page)).toBeAttached();
 
     const chooser = page.waitForEvent('filechooser');
     const loaded = page.waitForEvent('load');
@@ -691,8 +725,8 @@ test.describe('Keeping your data', () => {
     await (await chooser).setFiles(FOLDER);
     await loaded;
     await page.getByRole('tablist', { name: 'Clock' }).waitFor();
-    await expect(page.locator('.al-where')).toHaveText('Alarmony (read-only)');
-    await expect(page.locator('.al-notice')).toContainText('is read-only in this browser');
+    await expect(where(page, 'Alarmony (read-only)')).toBeVisible();
+    await expect(notice(page)).toContainText('is read-only in this browser');
     await expect(card(page, /^Pasta, /)).toBeVisible();
     await expect(page.getByRole('button', { name: 'New Timer' })).toBeDisabled();
     await expect(
@@ -722,7 +756,7 @@ test.describe('Keeping your data', () => {
     await runCommand(page, 'Use This Browser');
     await back;
     await page.getByRole('tablist', { name: 'Clock' }).waitFor();
-    await expect(page.locator('.al-where')).toHaveText('Stored in this browser');
+    await expect(where(page, 'Stored in this browser')).toBeVisible();
     await runCommand(page, 'Timers');
     await expect(card(page, /^Laundry, /)).toBeVisible();
     expect(errors).toEqual([]);
@@ -742,6 +776,25 @@ test.describe('Commands and shortcuts', () => {
     await expect(shortcuts.getByRole('button', { name: 'Done' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(shortcuts).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test('← and → move along the tab row, and ⇧⌘Z redoes what ⌘Z undid', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await page.getByRole('tab', { name: 'Timers' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Stopwatch', selected: true })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('tab', { name: 'Timers', selected: true })).toBeFocused();
+    await newTimer(page, '5m', 'Rice');
+    await card(page, /^Rice/).focus();
+    await page.keyboard.press('Delete');
+    await expect(card(page, /^Rice/)).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+KeyZ');
+    await expect(card(page, /^Rice/)).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+Shift+KeyZ');
+    await expect(card(page, /^Rice/)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -888,8 +941,8 @@ test.describe('Look', () => {
     const tabs = await page
       .getByRole('tab')
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
-    const plus = (await page.locator('.al-plus').boundingBox())!;
-    const bar = (await page.locator('.al-toolbar').boundingBox())!;
+    const plus = (await page.getByRole('banner').getByRole('button', { name: /^New/ }).boundingBox())!;
+    const bar = (await page.getByRole('banner').boundingBox())!;
     for (const t of tabs) {
       expect(t.height).toBeLessThan(32);
       expect(t.right).toBeLessThanOrEqual(plus.x);
@@ -1053,6 +1106,6 @@ test.describe('Look', () => {
     await card(page, /^Pasta/).click({ button: 'right' });
     const menu = page.getByRole('menu', { name: 'Timer actions' });
     await expect(menu).toBeVisible();
-    await expect(menu.locator('.al-context-key').first()).toBeHidden();
+    await expect(menu.locator('kbd').first()).toBeHidden();
   });
 });

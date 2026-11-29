@@ -2,6 +2,13 @@ import { Icon, type ClockStore } from '@alarmony/ui';
 import type { AppController } from './controller.ts';
 
 const STATUS_TEXT = { saved: '', saving: 'Saving…', failed: 'Not saved', conflict: 'Not saved' } as const;
+/** The save state on hover, including the quiet "saved" state that shows no text. */
+const STATUS_TITLE = {
+  saved: 'All changes saved',
+  saving: 'Saving…',
+  failed: 'Not saved',
+  conflict: 'Not saved: changed somewhere else',
+} as const;
 
 /** What the status bar says about where the file is: a folder by its name (the path is on hover), else as is (PRD §3.7). */
 export function placeLabel(kind: ClockStore['kind'], location: string): string {
@@ -31,7 +38,11 @@ export function StatusBar({ app }: { readonly app: AppController }) {
   const status = app.session.status.value;
   return (
     <footer class={`al-status${statusQuiet(app) ? ' al-quiet' : ''}`}>
-      <div class={`al-notice${notice?.tone === 'error' ? ' al-notice-error' : ''}`}>
+      <div
+        class={`al-notice${notice?.tone === 'error' ? ' al-notice-error' : ''}`}
+        role="group"
+        aria-label="Notice"
+      >
         {notice && (
           <>
             <span>{notice.text}</span>
@@ -61,7 +72,9 @@ export function StatusBar({ app }: { readonly app: AppController }) {
           </>
         )}
       </div>
-      <span class={`al-save al-save-${status}`}>{STATUS_TEXT[status]}</span>
+      <span class={`al-save al-save-${status}`} title={STATUS_TITLE[status]}>
+        {STATUS_TEXT[status]}
+      </span>
       {keepTabOpen(app) && (
         <span
           class="al-keep-open"

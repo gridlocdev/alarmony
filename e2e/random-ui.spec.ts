@@ -3,7 +3,7 @@
 // A failure prints its seed: `FUZZ_SEED=<n> just e2e -g random` replays it, with every step. Keep a found bug
 // as its own scenario.
 import type { Page } from '@playwright/test';
-import { commandMenu, expect, openApp, readClock, test, watchErrors } from './fixtures.ts';
+import { commandMenu, expect, openApp, readClock, saved, test, watchErrors } from './fixtures.ts';
 import { createRandom } from './randomOps.ts';
 
 const STEPS = 40;
@@ -132,7 +132,10 @@ async function focusOutsideDialog(page: Page): Promise<string | null> {
 /** The tabs and the timers' names: what the window says is in the file. Times are left out: they move. */
 const shown = async (page: Page) => [
   ...(await page.getByRole('tab').allInnerTexts()),
-  ...(await page.locator('.al-timer-label').allInnerTexts()),
+  ...(await page
+    .getByRole('list', { name: 'Timers' })
+    .getByRole('listitem', { name: /, / })
+    .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!.split(',')[0]))),
 ];
 
 /** After a run: everything is saved, and a reload shows the same timers without changing the file. */
@@ -147,7 +150,7 @@ async function checkSettled(page: Page): Promise<void> {
   await expect(dialogs, 'Escape closes every dialog').toHaveCount(0);
   // Until these timers fire, the saved state can show while a change is still on its way to the file.
   await page.clock.runFor(SETTLE_MS);
-  await expect(page.locator('.al-save'), 'every change is saved').toHaveClass(/al-save-saved/);
+  await expect(saved(page), 'every change is saved').toBeAttached();
   const before = await shown(page);
   const file = JSON.stringify(await readClock(page));
   await openApp(page);

@@ -100,3 +100,13 @@ export async function newTimer(page: Page, length: string, label = ''): Promise<
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
 }
+
+/** The status bar's notice, where Undo and other actions show. */
+export const notice = (page: Page) => page.getByRole('group', { name: 'Notice' });
+
+/** The save state, which says "All changes saved" on hover once everything is on disk. */
+export const saved = (page: Page) => page.getByTitle('All changes saved');
+
+/** Where the file is, as the status bar names it. */
+export const where = (page: Page, text: string) =>
+  page.getByRole('contentinfo').getByText(text, { exact: true });
