@@ -1,6 +1,7 @@
 // Desktop smoke test: the built Electron app starts headless (no window, Dock icon or system dialog) on a throwaway
 // folder, shows the timers in it and saves there. `just e2e-desktop` builds it first. The temp folder matters: the
 // app must never open the owner's real clock.json.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -9,6 +10,7 @@ import { _electron as electron } from '@playwright/test';
 import { expect, test, watchErrors } from './fixtures.ts';
 
 const DESKTOP = fileURLToPath(new URL('../apps/desktop', import.meta.url));
+const CLI = fileURLToPath(new URL('../apps/cli/bin/alarmony.mjs', import.meta.url));
 
 const CLOCK = {
   format: 1,
@@ -34,7 +36,8 @@ async function launch(clock: object = CLOCK) {
   });
   const close = async () => {
     const electronProcess = app.process();
-    await app.close();
+    // A test that quits the app itself has nothing left to close.
+    await app.close().catch(() => undefined);
     rmSync(userData, { recursive: true, force: true });
     // No Electron process outlives the test: one left running could show itself later.
     await expect.poll(() => electronProcess.exitCode ?? electronProcess.signalCode).not.toBeNull();
@@ -83,6 +86,78 @@ test.describe('Keeping your data', () => {
       await expect
         .poll(() => JSON.parse(readFileSync(path.join(folder, 'clock.json'), 'utf8')).timers[0].label)
         .toBe('Rolls');
+    } finally {
+      await close();
+    }
+  });
+});
+
+test.describe('Commands and shortcuts', () => {
+  test("the native menu is built from the app's commands, and choosing an item runs it in the page", async () => {
+    const { app, close } = await launch();
+    try {
+      const window = await app.firstWindow();
+      const errors = watchErrors(window);
+      await expect(window.getByRole('tab', { name: 'Timers', selected: true })).toBeVisible();
+      // The page sends its menu over the bridge; main builds the application menu from it.
+      const choose = (label: string) =>
+        app.evaluate(({ Menu }, label) => {
+          const find = (items: Electron.MenuItem[]): Electron.MenuItem | undefined => {
+            for (const item of items) {
+              if (item.label === label) return item;
+              const inner = item.submenu ? find(item.submenu.items) : undefined;
+              if (inner) return inner;
+            }
+            return undefined;
+          };
+          const item = find(Menu.getApplicationMenu()?.items ?? []);
+          item?.click();
+          return item !== undefined;
+        }, label);
+      await expect.poll(() => choose('Stopwatch')).toBe(true);
+      await expect(window.getByRole('tab', { name: 'Stopwatch', selected: true })).toBeVisible();
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+});
+
+test.describe('Keeping your data', () => {
+  test('Quit waits for the page to save an open editor, then exits', async () => {
+    const { app, folder, close } = await launch();
+    try {
+      const window = await app.firstWindow();
+      await window.getByRole('tab', { name: 'Timers' }).click();
+      await window.getByRole('listitem', { name: /^Bread, 10 minutes$/ }).click();
+      await window.keyboard.press('Enter');
+      const editor = window.getByRole('dialog', { name: 'Edit Timer' });
+      await editor.getByRole('textbox', { name: 'Label' }).fill('Rolls');
+      // The typed name is only in the open editor. Quitting asks the page to save and waits for its answer.
+      const exited = new Promise((done) => app.process().once('exit', done));
+      // Quit after the evaluate has answered, so Playwright isn't left waiting on a process that has gone.
+      await app.evaluate(({ app }) => void setTimeout(() => app.quit(), 0));
+      await exited;
+      expect(JSON.parse(readFileSync(path.join(folder, 'clock.json'), 'utf8')).timers[0].label).toBe('Rolls');
+    } finally {
+      await close();
+    }
+  });
+});
+
+test.describe('Command line', () => {
+  test('a timer started with the alarmony command shows in the running app', async () => {
+    const { app, folder, close } = await launch();
+    try {
+      const window = await app.firstWindow();
+      const errors = watchErrors(window);
+      await window.getByRole('tab', { name: 'Timers' }).click();
+      await expect(window.getByRole('listitem', { name: /^Bread, 10 minutes$/ })).toBeVisible();
+      execFileSync(process.execPath, [CLI, 'timer', 'start', '3m', '--label', 'Pasta', '--dir', folder]);
+      // The app reads the file again when its window comes to the front (and every 15 s while it's there).
+      await window.evaluate(() => dispatchEvent(new Event('focus')));
+      await expect(window.getByRole('listitem', { name: /^Pasta, .* left$/ })).toBeVisible();
+      expect(errors).toEqual([]);
     } finally {
       await close();
     }

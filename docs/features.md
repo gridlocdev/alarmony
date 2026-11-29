@@ -42,7 +42,7 @@ Every action is in the command menu (**⌘K**), which also starts presets by nam
 
 ## Command line
 
-The `alarmony` command lists and changes the same clocks, alarms, timers, presets and stopwatch from a terminal or a script, and the apps pick up each change within a second: `alarmony alarm add 7:30 --days weekdays --label Wake`, `alarmony timer start 10m --label Pasta`, `alarmony clock add Tokyo`. `--json` prints one JSON document per reply, `alarmony man` prints every command, and `timer start --wait` counts down in the terminal and rings its bell. If an app changed the file at the same time, the command merges its edit in; if both changed the same thing it saves nothing and exits 2. See [the CLI's guide](../apps/cli/skill/SKILL.md).
+The `alarmony` command lists and changes the same clocks, alarms, timers, presets and stopwatch from a terminal or a script, and the apps pick up each change when their window comes to the front, or within 15 seconds (a minute while hidden): `alarmony alarm add 7:30 --days weekdays --label Wake`, `alarmony timer start 10m --label Pasta`, `alarmony clock add Tokyo`. `--json` prints one JSON document per reply, `alarmony man` prints every command, and `timer start --wait` counts down in the terminal and rings its bell. If an app changed the file at the same time, the command merges its edit in; if both changed the same thing it saves nothing and exits 2. See [the CLI's guide](../apps/cli/skill/SKILL.md).
 
 ## Look
 

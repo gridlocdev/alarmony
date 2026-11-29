@@ -6,7 +6,7 @@ description: >-
 
 # Alarms, timers and clocks through `alarmony`
 
-`alarmony` edits the `clock.json` file that the Alarmony desktop and web apps read. The apps pick up every change within a second and do the ringing; the tool never rings an alarm itself. Its full reference is `alarmony man`, and `alarmony schema` prints the shape of every `--json` reply.
+`alarmony` edits the `clock.json` file that the Alarmony desktop and web apps read. The apps pick up every change when their window comes to the front, or within 15 seconds (a minute while hidden), and do the ringing; the tool never rings an alarm itself. Its full reference is `alarmony man`, and `alarmony schema` prints the shape of every `--json` reply.
 
 ## Prerequisite
 
