@@ -21,6 +21,7 @@ In a browser tab, the browser keeps **⌘N** (**Ctrl+N**) for its own windows, s
 | Settings | **⌘,** | **Ctrl+,** |
 | Open Folder… | **⌘O** | **Ctrl+O** |
 | Close a window or the command menu | **⎋** | **Esc** |
+| Save or submit the open window, from any field in it (the same as its main button) | **⌘↩** | **Ctrl+Enter** |
 
 ## World Clock
 
@@ -64,7 +65,7 @@ An existing alarm's editor saves each change as you make it. Duplicate Alarm is 
 |                                     | macOS           | Windows / Linux             |
 | ----------------------------------- | --------------- | --------------------------- |
 | New timer (on the other tabs)       | **⌘N** or **N** | **Ctrl+N** or **N**         |
-| Start the new timer                 | **↩** or **⌘↩** | **Enter** or **Ctrl+Enter** |
+| Start the new timer                 | **↩**           | **Enter**                   |
 | Pause or resume the selected timer  | **␣**           | **Space**                   |
 | Edit the selected timer             | **↩**           | **Enter**                   |
 | Delete the selected timer           | **⌫** or **⌦**  | **Backspace** or **Delete** |

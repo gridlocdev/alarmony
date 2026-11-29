@@ -68,6 +68,25 @@ test.describe('Keeping your data', () => {
       await close();
     }
   });
+
+  test('⌘↩ saves an open editor in the desktop app too', async () => {
+    const { app, folder, close } = await launch();
+    try {
+      const window = await app.firstWindow();
+      await window.getByRole('tab', { name: 'Timers' }).click();
+      await window.getByRole('listitem', { name: /^Bread, 10 minutes$/ }).click();
+      await window.keyboard.press('Enter');
+      const editor = window.getByRole('dialog', { name: 'Edit Timer' });
+      await editor.getByRole('textbox', { name: 'Label' }).fill('Rolls');
+      await window.keyboard.press('ControlOrMeta+Enter');
+      await expect(editor).toBeHidden();
+      await expect
+        .poll(() => JSON.parse(readFileSync(path.join(folder, 'clock.json'), 'utf8')).timers[0].label)
+        .toBe('Rolls');
+    } finally {
+      await close();
+    }
+  });
 });
 
 test.describe('Desktop in the background', () => {

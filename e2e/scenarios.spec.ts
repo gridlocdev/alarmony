@@ -232,6 +232,39 @@ test.describe('Alarms', () => {
     expect(errors).toEqual([]);
   });
 
+  test('⌘↩ presses the main button from any field, and not when the form would refuse it', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await newTimer(page, '5m', 'Tea');
+    await card(page, /^Tea/).click();
+    await page.keyboard.press('Enter');
+    const timerEditor = page.getByRole('dialog', { name: 'Edit Timer' });
+    await timerEditor.getByRole('textbox', { name: 'Label' }).fill('Green tea');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(timerEditor).toBeHidden();
+    await expect(card(page, /^Green tea/)).toBeVisible();
+
+    await page.keyboard.press('ControlOrMeta+Digit3');
+    await newAlarm(page, '7:30 am', 'Gym');
+    await alarm(page, /^Gym, 7:30 AM/).click();
+    await page.keyboard.press('Enter');
+    const alarmEditor = page.getByRole('dialog', { name: 'Edit Alarm' });
+    await alarmEditor.getByRole('combobox', { name: 'Sound' }).focus();
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(alarmEditor).toBeHidden();
+
+    await alarm(page, /^Gym, 7:30 AM/).click();
+    await page.keyboard.press('Enter');
+    await alarmEditor.getByRole('textbox', { name: /^Time/ }).fill('soon');
+    await alarmEditor.getByRole('checkbox', { name: 'Snooze' }).focus();
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(alarmEditor).toBeVisible();
+    await expect(alarmEditor.locator('.al-error-text')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('Done keeps an editor open on a time that doesn’t read; Escape drops only that field', async ({
     page,
   }) => {

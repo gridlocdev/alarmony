@@ -68,7 +68,9 @@ export function Dialog(props: {
           } else if (props.onSubmit && isSubmitKey(e)) {
             e.preventDefault();
             e.stopPropagation();
-            ref.current?.requestSubmit();
+            // Like a click: a disabled primary button submits nothing.
+            const primary = ref.current?.querySelector<HTMLButtonElement>('button[type=submit]');
+            if (!primary?.disabled) ref.current?.requestSubmit(primary ?? undefined);
           } else if (isUndoKey(e) && !keepsOwnUndo(e.target)) {
             // The browser's own undo would take back typing in a field behind the dialog, and move the keyboard
             // there. A text field in the dialog keeps its undo.

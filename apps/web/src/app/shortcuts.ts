@@ -33,9 +33,10 @@ function extras(mac: boolean): Partial<Record<CommandGroup, ShortcutLine[]>> {
   const [up, down, left, right] = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].map((key) => k(key));
   return {
     File: [
+      { title: 'Start the timer (in New Timer)', keys: [enter] },
       {
-        title: 'Start the timer (in New Timer)',
-        keys: [enter, k('Enter', mac ? { metaKey: true } : { ctrlKey: true })],
+        title: 'Save or submit the open dialog, from any field',
+        keys: [k('Enter', mac ? { metaKey: true } : { ctrlKey: true })],
       },
     ],
     View: [
