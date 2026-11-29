@@ -782,6 +782,39 @@ test.describe('Look', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   });
 
+  test('every dropdown, checkbox and slider is drawn by the app, with room for the chevron', async ({
+    page,
+  }) => {
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await openApp(page);
+      await page.keyboard.press('ControlOrMeta+Comma');
+      const settings = page.getByRole('dialog', { name: 'Settings' });
+      await expect(settings).toBeVisible();
+      const looks = await settings.evaluate((root) =>
+        [...root.querySelectorAll('select, input[type=checkbox], input[type=range]')].map((el) => {
+          const css = getComputedStyle(el);
+          return {
+            tag: el.tagName === 'SELECT' ? 'select' : (el as HTMLInputElement).type,
+            appearance: css.appearance,
+            chevron: css.backgroundImage.includes('svg'),
+            room: parseFloat(css.paddingRight) - parseFloat(css.backgroundSize) - 10,
+          };
+        }),
+      );
+      expect(looks.filter((l) => l.tag === 'select')).toHaveLength(3);
+      for (const l of looks) {
+        expect(l.appearance, `${l.tag} in ${scheme}`).toBe('none');
+        if (l.tag === 'select') {
+          expect(l.chevron, `select chevron in ${scheme}`).toBe(true);
+          expect(l.room, `space between a select's text and its chevron in ${scheme}`).toBeGreaterThanOrEqual(
+            4,
+          );
+        }
+      }
+    }
+  });
+
   test('an alarm switch that is off still stands out from its card in dark mode', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await openApp(page);

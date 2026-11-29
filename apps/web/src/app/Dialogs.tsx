@@ -353,6 +353,8 @@ function SettingsDialog({ app, folder }: { readonly app: AppController; readonly
           step={5}
           value={Math.round(s.volume * 100)}
           aria-valuetext={`${Math.round(s.volume * 100)}%`}
+          style={{ '--al-fill': `${Math.round(s.volume * 100)}%` }}
+          onInput={(e) => e.currentTarget.style.setProperty('--al-fill', `${e.currentTarget.value}%`)}
           onChange={(e) => {
             app.setSettings({ volume: Number(e.currentTarget.value) / 100 });
             app.previewSound();

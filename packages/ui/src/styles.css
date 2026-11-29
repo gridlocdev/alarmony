@@ -21,6 +21,8 @@
   --al-shadow: 0 10px 32px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08);
   --al-radius: 6px;
   --al-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --al-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23615c55' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --al-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -44,6 +46,8 @@
     --al-fast: #4fcf72;
     --al-slow: #ff776d;
     --al-shadow: 0 10px 32px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --al-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b0aaa2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --al-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1b1a' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
     color-scheme: dark;
   }
 }
@@ -67,6 +71,8 @@
   --al-fast: #4fcf72;
   --al-slow: #ff776d;
   --al-shadow: 0 10px 32px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --al-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b0aaa2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --al-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1b1a' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 
@@ -1040,16 +1046,13 @@ kbd {
   font-size: 13px;
   font-weight: 550;
 }
-.al-field input:not([type='range']),
+.al-field input:not([type='range'], [type='checkbox']),
 .al-field select {
   width: 100%;
   padding: 6px 8px;
   border: 1px solid var(--al-border-strong);
   border-radius: var(--al-radius);
-  background: var(--al-bg);
-}
-.al-field input[type='range'] {
-  accent-color: var(--al-accent);
+  background-color: var(--al-bg);
 }
 .al-field small {
   font-size: 12px;
@@ -1065,8 +1068,85 @@ kbd {
   gap: 8px;
   margin-bottom: 12px;
 }
-.al-check input {
-  accent-color: var(--al-accent);
+
+/* Form controls: drawn from the tokens, so they match the text fields in both themes. The native pickers, keys and
+   screen reader roles stay the browser's own. :is() outranks .al-field's padding. */
+:is(select, .al-field select) {
+  appearance: none;
+  min-height: 32px;
+  padding-right: 32px;
+  background-image: var(--al-chevron);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+  cursor: pointer;
+}
+input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--al-border-strong);
+  border-radius: 4px;
+  background: var(--al-bg) center / 12px no-repeat;
+  cursor: pointer;
+}
+input[type='checkbox']:checked {
+  border-color: var(--al-accent);
+  background-color: var(--al-accent);
+  background-image: var(--al-tick);
+}
+input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--al-accent) var(--al-fill, 0%), var(--al-border-strong) 0);
+}
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--al-border-strong);
+}
+input[type='range']::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--al-accent);
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 2px solid var(--al-bg);
+  border-radius: 50%;
+  background: var(--al-accent);
+  box-shadow: 0 0 0 1px var(--al-border-strong);
+}
+input[type='range']::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--al-bg);
+  border-radius: 50%;
+  background: var(--al-accent);
+  box-shadow: 0 0 0 1px var(--al-border-strong);
+}
+:is(select, input):disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+:root {
+  scrollbar-color: var(--al-border-strong) transparent;
+}
+* {
+  scrollbar-width: thin;
 }
 
 /* The ringing sheet (PRD §9.2) */
