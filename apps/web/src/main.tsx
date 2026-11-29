@@ -176,6 +176,7 @@ async function start(): Promise<void> {
   // Saves still waiting when the tab closes are kept by the recovery snapshot; ask the browser to wait.
   if (!native)
     addEventListener('beforeunload', (e) => {
+      app.saveDraft();
       if (session.status.peek() !== 'saved') e.preventDefault();
     });
   if (import.meta.env.DEV) Object.assign(globalThis, { alarmony: { app, catalog } });
@@ -221,6 +222,7 @@ async function start(): Promise<void> {
     // After sleep, due alarms and timers ring (or are missed) at once, not at the next tick (PRD §9.4).
     native.onWake(refresh);
     native.onCloseRequested(() => {
+      app.saveDraft();
       void session.flush().finally(() => native.closeReady());
     });
     const menu = menuSender((items) => native.setMenu(items));

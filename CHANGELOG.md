@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Edit Timer** and **Edit Alarm** now work the same way: there is a **Done** button and no Cancel, your changes are kept however you close the editor (Done, Escape or a click outside), and one Undo takes the whole edit back. A time or length that doesn't read keeps the editor open on Done, and is left as it was on Escape.
+
 ## 1.0.0
 
 - A world clock: add places by city name, rename them, and reorder them by key or by drag.

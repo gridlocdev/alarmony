@@ -17,6 +17,12 @@ import { startPreset } from './timerCommands.ts';
 import { shortcutGroups } from './shortcuts.ts';
 import { ShortcutProbe } from './ShortcutProbe.tsx';
 import { AlarmDialog } from './AlarmDialogs.tsx';
+import { EditDraft } from './editDraft.ts';
+
+interface TimerDraft {
+  readonly duration: string;
+  readonly label: string;
+}
 import { ClockDialog } from './ClockDialogs.tsx';
 
 const BAD_DURATION = 'Type a length from 1 second to 99:59:59, like 5, 5m, 1h30m, 90s or 25:00.';
@@ -183,46 +189,51 @@ function NewTimerDialog({ app }: { readonly app: AppController }) {
   );
 }
 
+/** An existing timer: its changes are kept however the window closes, as one undo step (PRD §8.2). */
 function EditTimerDialog({ app, id }: { readonly app: AppController; readonly id: string }) {
   const timer = app.data.peek().timers.find((t) => t.id === id);
-  const [duration, setDuration] = useState(() => (timer ? durationInput(timer.ms) : ''));
-  const [label, setLabel] = useState(timer?.label ?? '');
-  const [error, setError] = useState<string | null>(null);
   if (!timer) return null;
-  const save = () => {
-    const ms = parseDuration(duration);
-    if (ms === null) {
-      setError(BAD_DURATION);
-      return;
-    }
-    app.close();
-    app.edit(editTimer(app.data.peek(), id, label, ms, app.now()), 'Edit timer');
-  };
+  const draft = app.draft(
+    'editTimer',
+    id,
+    () =>
+      new EditDraft<TimerDraft>(
+        'editTimer',
+        id,
+        { duration: durationInput(timer.ms), label: timer.label },
+        (changed) => {
+          const now = app.data.peek().timers.find((t) => t.id === id);
+          if (!now) return null;
+          let ms = now.ms;
+          let error: string | null = null;
+          if (changed.duration !== undefined) {
+            const parsed = parseDuration(changed.duration);
+            if (parsed === null) error = BAD_DURATION;
+            else ms = parsed;
+          }
+          app.edit(editTimer(app.data.peek(), id, changed.label ?? now.label, ms, app.now()), 'Edit timer');
+          return error;
+        },
+      ),
+  );
+  const { duration, label } = draft.typed.value;
   return (
     <Dialog
       title="Edit Timer"
       onClose={() => app.close()}
-      onSubmit={save}
+      onSubmit={() => app.finishEditing()}
       actions={
-        <>
-          <button type="button" class="al-button" onClick={() => app.close()}>
-            Cancel
-          </button>
-          <button type="submit" class="al-button al-button-primary">
-            Save
-          </button>
-        </>
+        <button type="submit" class="al-button al-button-primary">
+          Done
+        </button>
       }
     >
       <TimerFields
         duration={duration}
         label={label}
-        error={error}
-        onDuration={(v) => {
-          setDuration(v);
-          setError(null);
-        }}
-        onLabel={setLabel}
+        error={draft.error.value}
+        onDuration={(v) => draft.set({ duration: v })}
+        onLabel={(v) => draft.set({ label: v })}
       />
     </Dialog>
   );

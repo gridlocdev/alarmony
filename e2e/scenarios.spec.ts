@@ -191,6 +191,65 @@ test.describe('Alarms', () => {
       .toMatchObject({ time: '20:30', label: 'Dinner' });
     expect(errors).toEqual([]);
   });
+
+  test('Edit Timer and Edit Alarm keep changes on Escape, and one Undo takes the whole edit back', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await newTimer(page, '5m', 'Tea');
+    await card(page, /^Tea/).click();
+    await page.keyboard.press('Enter');
+    const timerEditor = page.getByRole('dialog', { name: 'Edit Timer' });
+    await expect(timerEditor.getByRole('button', { name: /Cancel|Save/ })).toHaveCount(0);
+    await timerEditor.getByRole('textbox', { name: 'Length' }).fill('7m');
+    await timerEditor.getByRole('textbox', { name: 'Label' }).fill('Green tea');
+    await page.keyboard.press('Escape');
+    await expect(timerEditor).toBeHidden();
+    const timer = async () => {
+      const t = ((await readClock(page))?.timers as { label: string; ms: number }[] | undefined)?.[0];
+      return t && { label: t.label, ms: t.ms };
+    };
+    await expect.poll(timer).toEqual({ label: 'Green tea', ms: 420_000 });
+    await page.keyboard.press('ControlOrMeta+KeyZ');
+    await expect.poll(timer).toEqual({ label: 'Tea', ms: 300_000 });
+
+    await page.keyboard.press('ControlOrMeta+Digit3');
+    await newAlarm(page, '7:30 am', 'Gym');
+    await alarm(page, /^Gym, 7:30 AM/).click();
+    await page.keyboard.press('Enter');
+    const alarmEditor = page.getByRole('dialog', { name: 'Edit Alarm' });
+    await alarmEditor.getByRole('textbox', { name: /^Time/ }).fill('6:45 am');
+    await alarmEditor.getByRole('button', { name: 'Weekdays' }).click();
+    await alarmEditor.getByRole('textbox', { name: 'Label' }).fill('Run');
+    // Nothing is saved until the window closes, so the list behind it is unchanged.
+    await expect(alarm(page, /^Gym, 7:30 AM/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(alarmEditor).toBeHidden();
+    await expect(alarm(page, /^Run, 6:45 AM, Weekdays/)).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+KeyZ');
+    await expect(alarm(page, /^Gym, 7:30 AM/)).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('Done keeps an editor open on a time that doesn’t read; Escape drops only that field', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.keyboard.press('ControlOrMeta+Digit3');
+    await newAlarm(page, '7:30 am', 'Gym');
+    await alarm(page, /^Gym, 7:30 AM/).click();
+    await page.keyboard.press('Enter');
+    const editor = page.getByRole('dialog', { name: 'Edit Alarm' });
+    await editor.getByRole('textbox', { name: /^Time/ }).fill('soon');
+    await editor.getByRole('textbox', { name: 'Label' }).fill('Swim');
+    await editor.getByRole('button', { name: 'Done' }).click();
+    await expect(editor).toBeVisible();
+    await expect(editor.getByText(/^Type a time like/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(editor).toBeHidden();
+    await expect(alarm(page, /^Swim, 7:30 AM/)).toBeVisible();
+  });
 });
 
 test.describe('Stopwatch', () => {

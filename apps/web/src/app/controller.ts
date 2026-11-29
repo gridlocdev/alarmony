@@ -3,6 +3,8 @@
  * goes through `edit`, so it is one undo step (PRD §11). Time comes from the `now` passed in, so tests set it.
  */
 import { batch, computed, effect, signal, type Signal } from '@preact/signals';
+import { Dialogs, type DialogState } from './openDialog.ts';
+import type { OpenDraft } from './editDraft.ts';
 import {
   DEFAULT_SOUND,
   MISSED_LOOKBACK_MS,
@@ -58,17 +60,7 @@ export const TABS: readonly { readonly id: Tab; readonly title: string }[] = [
   { id: 'world', title: 'World Clock' },
 ];
 
-export type DialogState =
-  | { readonly kind: 'menu'; readonly initial: string }
-  | { readonly kind: 'shortcuts' }
-  | { readonly kind: 'settings' }
-  | { readonly kind: 'addClock' }
-  | { readonly kind: 'renameClock'; readonly id: string }
-  | { readonly kind: 'newTimer' }
-  | { readonly kind: 'editTimer'; readonly id: string }
-  | { readonly kind: 'newAlarm' }
-  | { readonly kind: 'editAlarm'; readonly id: string }
-  | { readonly kind: 'renamePreset'; readonly id: string };
+export type { DialogState } from './openDialog.ts';
 
 export interface Notice {
   readonly text: string;
@@ -141,7 +133,8 @@ export class AppController {
   readonly frame: Signal<number>;
   readonly settings: Signal<DeviceSettings>;
   readonly tab: Signal<Tab>;
-  readonly dialog = signal<DialogState | null>(null);
+  readonly #dialogs = new Dialogs();
+  readonly dialog = this.#dialogs.current;
   readonly notice = signal<Notice | null>(null);
   readonly announcement = signal('');
   readonly selected = signal<string | null>(null);
@@ -234,16 +227,8 @@ export class AppController {
           change.kind === 'replace' || change.kind === 'outside' || change.kind === 'merge',
         );
         this.#forgetGoneRings();
-        // An editor for an item that went (undo, Use Theirs, a change made elsewhere) has nothing to show.
-        const d = this.dialog.peek();
-        const data = session.doc.data;
-        if (
-          (d?.kind === 'editTimer' && !data.timers.some((t) => t.id === d.id)) ||
-          (d?.kind === 'editAlarm' && !data.alarms.some((a) => a.id === d.id)) ||
-          (d?.kind === 'renameClock' && !data.clocks.some((c) => c.id === d.id)) ||
-          (d?.kind === 'renamePreset' && !data.presets.some((p) => p.id === d.id))
-        )
-          this.dialog.value = null;
+        const gone = this.#dialogs.closeGone(session.doc.data);
+        if (gone) this.say(`The ${gone} you were editing was deleted.`);
       });
     });
   }
@@ -362,12 +347,25 @@ export class AppController {
     this.setSettings({ tab: this.tab.value });
   }
 
-  open(dialog: DialogState): void {
-    this.dialog.value = dialog;
+  /** The open editor's fields and saving them: see `openDialog.ts` (PRD §7.2). */
+  draft<D extends OpenDraft>(kind: D['kind'], id: string, make: () => D): D {
+    return this.#dialogs.draft(kind, id, make);
+  }
+
+  saveDraft(): void {
+    this.#dialogs.saveDraft();
+  }
+
+  open(dialog: DialogState | null): void {
+    this.#dialogs.open(dialog);
   }
 
   close(): void {
-    this.dialog.value = null;
+    this.#dialogs.open(null);
+  }
+
+  finishEditing(): void {
+    this.#dialogs.finish();
   }
 
   /** A dialog, the ringing sheet or a save question is in front, so single keys don't reach the tabs. */

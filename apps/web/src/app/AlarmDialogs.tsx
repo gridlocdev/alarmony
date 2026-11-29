@@ -16,6 +16,7 @@ import {
 import { Dialog } from '@alarmony/ui';
 import { alarmTime } from './AlarmsView.tsx';
 import type { AppController } from './controller.ts';
+import { EditDraft } from './editDraft.ts';
 
 const BAD_TIME = 'Type a time like 7, 7:30, 730, 7:30 pm or 19:30.';
 const DAYS = [
@@ -270,45 +271,34 @@ function NewAlarmDialog({ app }: { readonly app: AppController }) {
   );
 }
 
-/** An existing alarm: each change is saved as it is made, one undo step each (PRD §7.2). */
+/** An existing alarm: its changes are kept however the window closes, as one undo step (PRD §7.2). */
 function EditAlarmDialog({ app, id }: { readonly app: AppController; readonly id: string }) {
-  const alarm = app.data.value.alarms.find((a) => a.id === id);
-  const [timeText, setTimeText] = useState(() =>
-    alarm ? alarmTime(alarm.time, app.settings.peek().timeFormat) : '',
-  );
-  const [error, setError] = useState<string | null>(null);
-  const label = useRef(alarm?.label ?? '');
+  const alarm = app.data.peek().alarms.find((a) => a.id === id);
   if (!alarm) return null;
-  const change = (patch: Partial<AlarmFields>) =>
-    app.edit(editAlarm(app.data.peek(), id, patch, app.now(), app.zone), 'Edit alarm');
-  /** Saves a typed time that reads; false when it doesn't. */
-  const saveTime = (text = timeText): boolean => {
-    const time = parseAlarmTime(text);
-    if (time === null) {
-      setError(BAD_TIME);
-      return false;
-    }
-    if (time !== alarm.time) change({ time });
-    return true;
-  };
-  const saveLabel = () => {
-    if (label.current !== alarm.label) change({ label: label.current });
-  };
-  const done = () => {
-    // What is still being typed is saved before the editor goes; a time that doesn't read keeps it open.
-    saveLabel();
-    if (saveTime()) app.close();
-  };
+  // `time` is the typed text; it is read when the window saves.
+  const draft = app.draft(
+    'editAlarm',
+    id,
+    () =>
+      new EditDraft<AlarmFields>(
+        'editAlarm',
+        id,
+        { ...alarm, time: alarmTime(alarm.time, app.settings.peek().timeFormat) },
+        (changed) => {
+          const { time: text, ...patch } = changed;
+          const time = text === undefined ? undefined : parseAlarmTime(text);
+          const fields: Partial<AlarmFields> = time ? { ...patch, time } : patch;
+          app.edit(editAlarm(app.data.peek(), id, fields, app.now(), app.zone), 'Edit alarm');
+          return time === null ? BAD_TIME : null;
+        },
+      ),
+  );
+  const fields = draft.typed.value;
   return (
     <Dialog
       title="Edit Alarm"
-      onClose={() => {
-        // Escape keeps the changes; a half-typed time that doesn't read is dropped.
-        saveLabel();
-        if (parseAlarmTime(timeText) !== null) saveTime();
-        app.close();
-      }}
-      onSubmit={done}
+      onClose={() => app.close()}
+      onSubmit={() => app.finishEditing()}
       actions={
         <>
           <button
@@ -334,19 +324,14 @@ function EditAlarmDialog({ app, id }: { readonly app: AppController; readonly id
     >
       <AlarmFieldsView
         app={app}
-        fields={alarm}
-        timeText={timeText}
-        timeError={error}
-        onTimeText={(v) => {
-          setTimeText(v);
-          setError(null);
-        }}
-        onTimeDone={(text) => void saveTime(text)}
-        onLabelText={(v) => {
-          label.current = v;
-        }}
-        onLabelDone={saveLabel}
-        onChange={change}
+        fields={fields}
+        timeText={fields.time}
+        timeError={draft.error.value}
+        onTimeText={(time) => draft.set({ time })}
+        onTimeDone={() => undefined}
+        onLabelText={(label) => draft.set({ label })}
+        onLabelDone={() => undefined}
+        onChange={(patch) => draft.set(patch)}
       />
     </Dialog>
   );
