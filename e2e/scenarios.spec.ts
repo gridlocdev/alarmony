@@ -765,6 +765,22 @@ test.describe('Look', () => {
       expect(t.top).toBeGreaterThanOrEqual(bar.y);
     }
   });
+
+  test('the selected tab is a filled accent pill with no line along its rounded bottom', async ({ page }) => {
+    await openApp(page);
+    const look = await page.getByRole('tab', { selected: true }).evaluate((el) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--al-accent)';
+      document.body.append(probe);
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      const s = getComputedStyle(el);
+      return { fill: s.backgroundColor, accent, shadow: s.boxShadow, border: s.borderBottomWidth };
+    });
+    expect(look.fill).toBe(look.accent);
+    expect(look.shadow).not.toContain('inset');
+    expect(look.border).toBe('0px');
+  });
 });
 
 test.describe('Commands and shortcuts', () => {
