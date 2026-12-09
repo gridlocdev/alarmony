@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On a Mac with iCloud Drive, the first start now offers **Use iCloud Drive/Alarmony**, a folder at the top of iCloud Drive, instead of Documents/Alarmony. Linux, Windows and a Mac with iCloud Drive off still offer Documents/Alarmony. An Alarmony folder you already use is left where it is.
 - **Edit Timer** and **Edit Alarm** now work the same way: there is a **Done** button and no Cancel, your changes are kept however you close the editor (Done, Escape or a click outside), and one Undo takes the whole edit back. A time or length that doesn't read keeps the editor open on Done, and is left as it was on Escape.
 - **⌘↩** (**Ctrl+Enter** on Windows and Linux) saves or submits any open window from whichever field you are in, just like its main button. It does nothing while that button is greyed out, or when the button would overwrite something (**Keep Mine**, **Restore**).
 

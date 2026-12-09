@@ -1,11 +1,49 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { appFile, dataPaths, isAppUrl, startFolder } from '../src/paths.ts';
+import { appFile, dataPaths, defaultParent, isAppUrl, startFolder } from '../src/paths.ts';
+
+describe('defaultParent', () => {
+  const home = '/Users/me';
+  const documents = '/Users/me/Documents';
+  const icloud = '/Users/me/Library/Mobile Documents/com~apple~CloudDocs';
+  const base = { home, documents, override: false };
+  const there = (folders: string[]) => (f: string) => folders.includes(f);
+
+  it('uses the root of iCloud Drive on a Mac that has it', () => {
+    expect(defaultParent({ ...base, platform: 'darwin', exists: there([icloud]) })).toEqual({
+      folder: icloud,
+      label: 'iCloud Drive',
+    });
+  });
+
+  it('uses Documents on a Mac with iCloud Drive off', () => {
+    expect(defaultParent({ ...base, platform: 'darwin', exists: there([]) })).toEqual({
+      folder: documents,
+      label: 'Documents',
+    });
+  });
+
+  it('uses Documents on Linux and Windows', () => {
+    const linux = { ...base, home: '/home/me', documents: '/home/me/Documents', exists: () => true };
+    expect(defaultParent({ ...linux, platform: 'linux' })).toEqual({
+      folder: '/home/me/Documents',
+      label: 'Documents',
+    });
+    expect(defaultParent({ ...linux, platform: 'win32' }).label).toBe('Documents');
+  });
+
+  it('never picks iCloud Drive during a check or a headless run', () => {
+    expect(defaultParent({ ...base, platform: 'darwin', override: true, exists: there([icloud]) })).toEqual({
+      folder: documents,
+      label: 'Documents',
+    });
+  });
+});
 
 describe('dataPaths', () => {
   const documents = '/Users/me/Documents';
 
-  it('keeps clock.json in Documents/Alarmony', () => {
+  it('keeps clock.json in Alarmony inside the default parent', () => {
     expect(dataPaths({}, documents)).toEqual({
       userData: null,
       folder: `${documents}/Alarmony`,

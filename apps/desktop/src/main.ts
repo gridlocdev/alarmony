@@ -39,7 +39,7 @@ import {
 import { Channels, type NativeMenuItem, type TrayState } from './bridge.ts';
 import { systemDialogs } from './dialogs.ts';
 import { editMenuTemplate, toTemplate, withStandardMenus } from './menu.ts';
-import { appFile, dataPaths, isAppUrl, startFolder } from './paths.ts';
+import { appFile, dataPaths, defaultParent, isAppUrl, startFolder } from './paths.ts';
 import { loadSavedWindow, placeWindow, saveWindow, type SavedWindow } from './windowState.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -60,7 +60,15 @@ const headless = isHeadless(process.env, process.argv);
 if (headless) app.dock?.hide();
 
 const dialogs = systemDialogs(headless);
-const paths = dataPaths(process.env, app.getPath('documents'));
+/** iCloud Drive on a Mac that has it, else Documents; a check or a headless run never gets iCloud Drive. */
+const parent = defaultParent({
+  platform: process.platform,
+  home: app.getPath('home'),
+  documents: app.getPath('documents'),
+  override: headless || !!(process.env.ALARMONY_USER_DATA || process.env.ALARMONY_FOLDER),
+  exists: isFolder,
+});
+const paths = dataPaths(process.env, parent.folder);
 if (paths.userData) app.setPath('userData', paths.userData);
 /** The folder clock.json is in: settled before the window opens, changed by Open Folder… (PRD §3.7). */
 let folder = paths.folder;
@@ -201,10 +209,11 @@ async function useFolder(chosen: string): Promise<void> {
 
 /**
  * The first-start question, and the same when the remembered folder is gone (PRD §3.7). Returns the folder, or
- * null to quit. Documents/Alarmony is made only when chosen; a folder that is gone is never made again.
+ * null to quit. iCloud Drive/Alarmony (Documents/Alarmony without iCloud Drive) is made only when chosen; a folder
+ * that is gone is never made again.
  */
 async function askForFolder(gone: string | null): Promise<string | null> {
-  const documents = path.join(app.getPath('documents'), 'Alarmony');
+  const suggested = path.join(parent.folder, 'Alarmony');
   for (;;) {
     const r = await dialogs.ask(null, {
       type: gone ? 'warning' : 'question',
@@ -212,14 +221,14 @@ async function askForFolder(gone: string | null): Promise<string | null> {
       detail: gone
         ? 'Choose where to keep clock.json now. Nothing is made in place of the missing folder.'
         : 'Your clocks, alarms and timers are kept in clock.json in one folder. A synced folder shares them with your other computers.',
-      buttons: ['Use Documents/Alarmony', 'Choose Folder…', 'Quit'],
+      buttons: [`Use ${parent.label}/Alarmony`, 'Choose Folder…', 'Quit'],
       defaultId: 0,
       cancelId: 2,
     });
     if (r.response === 2) return null;
     if (r.response === 0) {
-      await mkdir(documents, { recursive: true });
-      return documents;
+      await mkdir(suggested, { recursive: true });
+      return suggested;
     }
     const chosen = await dialogs.pickFolder(null, { title: 'Choose Folder', buttonLabel: 'Use Folder' });
     if (chosen) return chosen;

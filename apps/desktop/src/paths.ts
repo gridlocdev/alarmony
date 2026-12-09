@@ -10,16 +10,45 @@ export interface DataPaths {
   readonly fixed: boolean;
 }
 
+/** The folder the default Alarmony folder goes in, and its name for the first-start question (PRD §3.7). */
+export interface DefaultParent {
+  readonly folder: string;
+  readonly label: 'iCloud Drive' | 'Documents';
+}
+
+export interface DefaultParentInput {
+  readonly platform: string;
+  readonly home: string;
+  readonly documents: string;
+  /** A check or a headless run: never the real iCloud Drive. */
+  readonly override: boolean;
+  readonly exists: (folder: string) => boolean;
+}
+
 /**
- * ALARMONY_FOLDER names the folder clock.json is in; without it, the file is in Documents/Alarmony (PRD §3.1).
- * ALARMONY_USER_DATA moves the window place to a throwaway folder for checks, and the clock with it unless
- * ALARMONY_FOLDER says otherwise, so a check never touches the owner's Documents.
+ * The root of iCloud Drive on a Mac that has it turned on (shown in Finder as iCloud Drive), otherwise Documents.
+ * A check or a headless run always gets Documents (which it has moved), never the owner's iCloud Drive.
  */
-export function dataPaths(env: NodeJS.ProcessEnv, documents: string): DataPaths {
+export function defaultParent(input: DefaultParentInput): DefaultParent {
+  const { platform, home, documents, override, exists } = input;
+  if (!override && platform === 'darwin') {
+    const icloud = path.join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
+    if (exists(icloud)) return { folder: icloud, label: 'iCloud Drive' };
+  }
+  return { folder: documents, label: 'Documents' };
+}
+
+/**
+ * ALARMONY_FOLDER names the folder clock.json is in; without it, the file is in Alarmony inside `parent`, the
+ * folder `defaultParent` picks (PRD §3.7). ALARMONY_USER_DATA moves the window place to a throwaway folder for
+ * checks, and the clock with it unless ALARMONY_FOLDER says otherwise, so a check never touches the owner's
+ * iCloud Drive or Documents.
+ */
+export function dataPaths(env: NodeJS.ProcessEnv, parent: string): DataPaths {
   const userData = env.ALARMONY_USER_DATA ? path.resolve(env.ALARMONY_USER_DATA) : null;
   const folder = env.ALARMONY_FOLDER
     ? path.resolve(env.ALARMONY_FOLDER)
-    : path.join(userData ?? documents, 'Alarmony');
+    : path.join(userData ?? parent, 'Alarmony');
   return { userData, folder, fixed: !!(env.ALARMONY_FOLDER || env.ALARMONY_USER_DATA) };
 }
 

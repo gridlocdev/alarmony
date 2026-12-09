@@ -19,7 +19,7 @@ just setup   # corepack enable, then pnpm install
 | `just cli <args>` | The `alarmony` command from source, for example `just cli alarms --dir /tmp/alarmony-try`. `just cli man` lists every command |
 | `just run-desktop-headless` | The desktop app with no window or Dock icon, on a throwaway folder removed when it exits, with DevTools on port 9334 (for automated checks) |
 
-The desktop app in dev mode uses your real `Documents/Alarmony`. To try it on throwaway data, set `ALARMONY_USER_DATA` to another folder; the data folder then sits inside it:
+The desktop app in dev mode uses your real `iCloud Drive/Alarmony` (or `Documents/Alarmony`). To try it on throwaway data, set `ALARMONY_USER_DATA` to another folder; the data folder then sits inside it:
 
 ```bash
 ALARMONY_USER_DATA=/tmp/alarmony-try just run-desktop
