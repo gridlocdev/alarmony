@@ -2,7 +2,7 @@ import { readDataFile, writeCopy, writeDataFile } from '@alarmony/node-files';
 import path from 'node:path';
 import type { NativeData } from '../src/index.ts';
 
-/** The desktop bridge's data calls, done the way the main process does them, on a real file. */
+/** The desktop bridge's data calls, done the way the desktop app does them, on a real file. */
 export function fakeNativeBridge(file: string): NativeData {
   return {
     async load() {

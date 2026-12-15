@@ -168,7 +168,7 @@ async function start(): Promise<void> {
   });
   effect(() => (app.wantsFrames.value ? frames(() => app.tickFrame()) : undefined));
   // The desktop app looks for changes as often with its window hidden, so it rings what was added elsewhere on time.
-  const { refresh } = startClock(app, () => !native && document.hidden);
+  const { refresh, beat } = startClock(app, () => !native && document.hidden);
   listenKeys(document, (e) => handleKey(app, catalog, e));
 
   // Saves still waiting when the tab closes are kept by the recovery snapshot; ask the browser to wait.
@@ -217,6 +217,7 @@ async function start(): Promise<void> {
     });
     // After sleep, due alarms and timers ring (or are missed) at once, not at the next tick (PRD §9.4).
     native.onWake(refresh);
+    native.onBeat(beat);
     native.onCloseRequested(() => {
       app.saveDraft();
       void session.flush().finally(() => native.closeReady());

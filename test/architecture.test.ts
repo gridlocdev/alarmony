@@ -26,7 +26,6 @@ const LAYERS: Record<string, readonly string[]> = {
   'packages/node-files': ['packages/core'],
   'packages/ui': ['packages/core'],
   'apps/web': ['packages/ui', 'packages/core'],
-  'apps/desktop': ['packages/core', 'packages/node-files'],
   'apps/cli': ['packages/core', 'packages/node-files'],
 };
 
@@ -71,8 +70,12 @@ const CONFINED: { rule: Rule; allowed: readonly string[] }[] = [
   { rule: 'dialog-role', allowed: SHARED_DIALOGS },
   // The desktop app's system dialogs (the folder picker, the quit question) go through one helper that skips
   // them in a headless run.
-  { rule: 'native-dialog', allowed: ['apps/desktop/src/dialogs.ts'] },
+  { rule: 'native-dialog', allowed: ['apps/desktop/src-tauri/src/dialogs.rs'] },
 ];
+
+/** The desktop app's shell is Rust, which the TypeScript compiler can't read: its dialogs are found by name. */
+const RUST = 'apps/desktop/src-tauri/src';
+const RUST_DIALOG = /\b(NSAlert|NSOpenPanel|NSSavePanel|DialogExt|MessageDialog\w*|MessageBox[AW]?|rfd)\b/;
 
 /**
  * Tests reach their own package through src/index.ts, like any other caller. On for a new app; in an existing
@@ -133,7 +136,7 @@ const FIX: Record<Rule, string> = {
   'dialog-role':
     'Use the shared Dialog: it has the focus trap, Escape, the command gate and one dialog at a time.',
   'native-dialog':
-    'Show a notice, or a Dialog for a real choice; alert, confirm and Electron dialogs block the app, and a headless check would put them on the screen. If the desktop app truly needs one, add a helper that skips it when headless and exposes it to tests, and allow only that file.',
+    'Show a notice, or a Dialog for a real choice; alert, confirm and system dialogs block the app, and a headless check would put them on the screen. If the desktop app truly needs one, add a helper that skips it when headless and exposes it to tests, and allow only that file.',
   'empty-catch': 'Handle the error or return a value the caller checks (such as null).',
   'swallowed-promise':
     "Handle the error, or write ignoreError(promise, 'why') so it is listed as an exception.",
@@ -372,22 +375,6 @@ function checkCode(file: string, source: ts.SourceFile, report: Report): void {
       if (renderer && !test && name && NATIVE_DIALOGS.has(name) && isGlobalCall(node, declared)) {
         report.add('native-dialog', name, `calls ${name}()`, report.line(node));
       }
-      const callee = node.expression;
-      if (
-        part === 'apps/desktop' &&
-        !test &&
-        ts.isPropertyAccessExpression(callee) &&
-        ts.isIdentifier(callee.expression) &&
-        callee.expression.text === 'dialog' &&
-        !CONFINED.find((c) => c.rule === 'native-dialog')?.allowed.includes(file)
-      ) {
-        report.add(
-          'native-dialog',
-          `dialog.${callee.name.text}`,
-          `calls dialog.${callee.name.text}()`,
-          report.line(node),
-        );
-      }
       if (name === 'addEventListener' && /^key(down|up)$/.test(stringArg(first) ?? '')) {
         confined('key-listener', node, `adds a ${stringArg(first)} listener`);
       }
@@ -486,8 +473,24 @@ function checkCode(file: string, source: ts.SourceFile, report: Report): void {
   }
 }
 
+function checkRust(findings: Finding[]): void {
+  const allowed = CONFINED.find((c) => c.rule === 'native-dialog')?.allowed ?? [];
+  for (const name of readdirSync(path.join(ROOT, RUST)).filter((file) => file.endsWith('.rs'))) {
+    const file = `${RUST}/${name}`;
+    if (allowed.includes(file)) continue;
+    const lines = readFileSync(path.join(ROOT, file), 'utf8').split('\n');
+    lines.forEach((text, index) => {
+      const found = RUST_DIALOG.exec(text)?.[0];
+      if (!found) return;
+      const message = `${file}:${index + 1} uses ${found}. ${FIX['native-dialog']}`;
+      findings.push({ key: `native-dialog: ${file} -> ${found}`, message, exception: false });
+    });
+  }
+}
+
 function scan(): Finding[] {
   const findings: Finding[] = [];
+  checkRust(findings);
   for (const part of parts) {
     for (const file of listFiles(part)) {
       const text = readFileSync(path.join(ROOT, file), 'utf8');

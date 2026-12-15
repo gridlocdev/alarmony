@@ -19,7 +19,7 @@ run-web:
 run-desktop: build-web
     pnpm --filter @alarmony/desktop start
 
-# Desktop app with no window or Dock icon, on throwaway data, for automated checks (DevTools port 9334).
+# Desktop app with no window, Dock icon or sound, on throwaway data, answering requests on stdin, for automated checks.
 [group('run')]
 run-desktop-headless: build-desktop
     #!/usr/bin/env bash
@@ -27,7 +27,7 @@ run-desktop-headless: build-desktop
     dir=$(mktemp -d "${TMPDIR:-/tmp}/alarmony-headless.XXXXXX")
     trap 'rm -rf "$dir"' EXIT
     echo "Throwaway data in $dir (removed on exit)"
-    cd apps/desktop && ALARMONY_HEADLESS=1 ALARMONY_USER_DATA="$dir" pnpm exec electron . --headless --remote-debugging-port=9334
+    ALARMONY_HEADLESS=1 ALARMONY_USER_DATA="$dir" apps/desktop/src-tauri/target/debug/alarmony
 
 # The command line on this checkout's code: just cli alarms --dir ~/Clock
 [group('run')]
@@ -53,17 +53,17 @@ build-web:
 icons:
     apps/desktop/scripts/make-icons.sh
 
-# Build the desktop app's main process and copy the web client into apps/desktop/out.
+# Build the desktop app for testing (a debug build, not packaged).
 [group('build')]
 build-desktop: build-web
-    pnpm --filter @alarmony/desktop build
+    pnpm --filter @alarmony/desktop build:debug
 
 # Package the desktop app for this OS into apps/desktop/release (.dmg and .zip on macOS).
 [group('build')]
 package-desktop: build-web
     pnpm --filter @alarmony/desktop package
 
-# Package an unpacked app only (faster; for local testing).
+# macOS: package the .app only (faster; for local testing).
 [group('build')]
 package-desktop-dir: build-web
     pnpm --filter @alarmony/desktop package --dir
@@ -118,7 +118,7 @@ install-desktop: package-desktop-dir
 
 # ── Quality ───────────────────────────────────────────────────────────────
 
-# Everything CI checks: format, lint, typecheck, tests, build.
+# Everything CI checks: format, lint, typecheck, tests, build, the desktop app's Rust code.
 [group('quality')]
 check:
     pnpm check
@@ -182,10 +182,11 @@ soak runs="1000": build-web
     FUZZ_RUNS=25 FUZZ_SEED_BASE=$base pnpm exec playwright test -c e2e/playwright.config.ts --project=web -g random --output=".e2e-soak/$base" || status=1
     exit $status
 
-# Desktop smoke test: the built Electron app, headless, with a throwaway data folder.
+# Desktop checks: the built app, headless and silent, on throwaway data folders.
 [group('quality')]
-e2e-desktop: build-desktop
-    pnpm exec playwright test -c e2e/playwright.config.ts --project=desktop
+[positional-arguments]
+e2e-desktop *args: build-desktop
+    pnpm exec playwright test -c e2e/playwright.config.ts --project=desktop "$@"
 
 # Run the tests once (pass a file or -t "name" to narrow them).
 [group('quality')]
@@ -207,10 +208,11 @@ lint:
 typecheck:
     pnpm typecheck
 
-# Format every file.
+# Format every file, the Rust code too.
 [group('quality')]
 fmt:
     pnpm format
+    cd apps/desktop/src-tauri && cargo fmt
 
 # Check formatting without changing anything.
 [group('quality')]
@@ -228,7 +230,8 @@ setup:
 # Remove build output.
 [group('housekeeping')]
 clean:
-    rm -rf apps/web/dist apps/desktop/out "{{ release }}" apps/desktop/node_modules/.cache/alarmony-dev
+    rm -rf apps/web/dist "{{ release }}" apps/desktop/src-tauri/gen
+    cd apps/desktop/src-tauri && cargo clean -p alarmony
     find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete
     rm -rf .e2e-results .e2e-report .e2e-soak .types-e2e
 

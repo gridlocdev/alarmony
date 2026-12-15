@@ -1,4 +1,4 @@
-/** The bridge the desktop app's preload script puts on `window.alarmonyNative` (PRD §15). */
+/** The bridge the desktop app (bridge.js) puts on `window.alarmonyNative` (PRD §15). */
 import type { AlarmonyNative } from '@alarmony/ui';
 
 export function nativeBridge(): AlarmonyNative | null {

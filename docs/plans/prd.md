@@ -1,6 +1,6 @@
 # Alarmony — product requirements
 
-Alarmony is a clock for one person: world clocks, alarms, a stopwatch and timers. It replaces the macOS Clock app. It runs as a desktop app (Electron) that keeps ringing from the menu bar when its window is closed, in the browser, and as an `alarmony` command line, all on the same engine and the same `clock.json` file. Code cites this document as `PRD §n`.
+Alarmony is a clock for one person: world clocks, alarms, a stopwatch and timers. It replaces the macOS Clock app. It runs as a desktop app (Tauri) that keeps ringing from the menu bar when its window is closed, in the browser, and as an `alarmony` command line, all on the same engine and the same `clock.json` file. Code cites this document as `PRD §n`.
 
 ## §1 Goals
 
@@ -83,7 +83,7 @@ Alarmony is a clock for one person: world clocks, alarms, a stopwatch and timers
 - When a save finds a different version, the session reads the file again and replays the unsaved operations onto it, then saves that. The notice says "Merged with changes made elsewhere."
 - An operation conflicts when the item it changes was changed or deleted on the other side since this window last read it (compared field by field: two sides changing different fields of one alarm don't conflict; fields that only make sense together count as one: an alarm's time, days, on/off and one-time date, a timer's length and run state). On any conflict, the dialog "Clock changed somewhere else" lists the items both sides changed (by label or time) and offers **Keep Mine** (default: replay everything, my fields win) and **Use Theirs** (drop my conflicting operations, keep the rest). Edits go on while it's open and are kept; nothing saves until the user chooses.
 - A file deleted elsewhere is written again from this window's data, with the notice "clock.json was missing, so it was saved again."
-- Changes are picked up when the window comes to the front, every 15 s while it's in front, and every 60 s while it's hidden or closed (so a hidden desktop app rings alarms added on another Mac). A refresh takes the file only if no save started or finished while it read, and never while an editor holds typed text. A picked-up change is one undo step, with "Updated with changes made elsewhere." and Undo.
+- Changes are picked up when the window comes to the front, every 15 s while it's in front, and every 60 s in a hidden browser tab. The desktop app looks every 15 s, hidden or not, so it rings alarms added on another Mac. A refresh takes the file only if no save started or finished while it read, and never while an editor holds typed text. A picked-up change is one undo step, with "Updated with changes made elsewhere." and Undo.
 
 ### §3.6 Recovery
 
@@ -261,14 +261,16 @@ Context menus: a clock (Rename, Move Up, Move Down, Delete); an alarm (Edit, Tur
 
 ## §15 Desktop
 
-- Electron, the shared static build, `app://alarmony/`, sandboxed renderer with one `alarmonyNative` bridge. Native menu from the catalog (Alarmony, File, Edit, View, Window, Help).
+- Tauri, the shared static build in the system's web view, and one `alarmonyNative` bridge, which is all the page can reach. Native menu from the catalog (Alarmony, File, Edit, View, Window, Help).
 - **Menu bar (tray) icon** on every platform, a template image. Its title shows the soonest running timer's time left (`9:41`) when that setting is on, else nothing. Its menu: Stop / Snooze while ringing, the next alarm ("Next: Wake up, 7:00 AM"), running timers with time left, Show Alarmony, Pause All Timers, Settings…, Quit Alarmony.
 - **Closing the window** hides it and keeps its page running, on every platform, so the scheduler, sounds and notifications go on. The first close shows a sheet before hiding: "Alarmony keeps running in the menu bar so alarms ring." with **OK**, **Cancel** (keeps the window open; the note shows again on the next close) and Don't Show Again. The Dock icon stays on macOS; clicking it, the tray's Show, or a notification shows the window.
 - **Quitting** (⌘Q, the tray's Quit) while an alarm is on or a timer runs asks "Quit Alarmony? Alarms won't ring until you open it again." with **Keep Running** (default) and **Quit**, plus Don't Ask Again. It finishes saves first (2.5 s, then a snapshot).
 - **Open at login** uses the system's login items, opening hidden in the menu bar.
-- The renderer runs with `backgroundThrottling: false`, and while any alarm is on or timer runs the app holds `powerSaveBlocker('prevent-app-suspension')` so App Nap doesn't delay ringing. It doesn't keep the Mac awake. Sound plays with no click first (`autoplayPolicy: 'no-user-gesture-required'`).
-- On waking from sleep (`powerMonitor` resume), the scheduler re-checks at once (§9.4).
-- `ALARMONY_HEADLESS=1` runs it with no window, tray or Dock icon, for checks. `ALARMONY_USER_DATA` moves its own files (window place) and `ALARMONY_FOLDER` the data folder. With `ALARMONY_USER_DATA` and no `ALARMONY_FOLDER`, the data folder is `Alarmony` inside it, so a check never touches iCloud Drive or Documents; a headless run never picks iCloud Drive.
+- Ringing is on time with the window hidden, covered or minimized, and while a dialog or a menu is open: the app's own side calls the page every second, and App Nap is off for it. Sound plays with no click first.
+- While any alarm is on or timer runs, the app keeps the computer from going to sleep by itself. Closing the lid and choosing Sleep still work.
+- A page that stops is loaded again: three times at once, then once a minute.
+- On waking from sleep, the scheduler re-checks at once (§9.4).
+- `ALARMONY_HEADLESS=1` runs it with no window, menu bar icon, Dock icon or sound, for checks. `ALARMONY_USER_DATA` moves its own files (window place) and `ALARMONY_FOLDER` the data folder. With `ALARMONY_USER_DATA` and no `ALARMONY_FOLDER`, the data folder is `Alarmony` inside it, so a check never touches iCloud Drive or Documents; a headless run never picks iCloud Drive.
 - Window size and place remembered, clamped to a visible display. Update checks notify only.
 - The icon is `assets/icon.svg`, rendered by `just icons` into `apps/desktop/build`.
 

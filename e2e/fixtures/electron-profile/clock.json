@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "settings": {
+    "snoozeMinutes": 9
+  },
+  "clocks": [],
+  "alarms": [
+    {
+      "id": "a_175ed0e6f9",
+      "time": "22:01",
+      "days": [],
+      "label": "Wake up",
+      "sound": "chimes",
+      "snooze": true,
+      "enabled": true,
+      "once": "2026-12-14T22:01"
+    }
+  ],
+  "presets": [],
+  "timers": [
+    {
+      "id": "t-desk",
+      "label": "Bread",
+      "ms": 600000,
+      "state": "idle",
+      "endsAt": null,
+      "leftMs": null
+    },
+    {
+      "id": "t_e97bdc5e2b",
+      "label": "Egg",
+      "ms": 3000,
+      "state": "running",
+      "endsAt": "2026-12-15T05:00:06.265Z",
+      "leftMs": null
+    }
+  ],
+  "stopwatch": {
+    "state": "idle",
+    "startedAt": null,
+    "elapsedMs": 0,
+    "laps": []
+  }
+}

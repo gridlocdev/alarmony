@@ -12,8 +12,8 @@ export function parseFolderFile(raw: unknown): string | null {
 }
 
 /**
- * The desktop app's data folder, where Electron puts it for an app named Alarmony, so the CLI finds folder.json
- * without Electron: ~/Library/Application Support on macOS, %APPDATA% on Windows, $XDG_CONFIG_HOME or ~/.config
+ * The desktop app's data folder, where it has always been, so the CLI finds folder.json
+ * without it: ~/Library/Application Support on macOS, %APPDATA% on Windows, $XDG_CONFIG_HOME or ~/.config
  * elsewhere.
  */
 export function appDataFolder(

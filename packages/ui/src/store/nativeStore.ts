@@ -54,6 +54,8 @@ export interface AlarmonyNative extends NativeData {
   setOpenAtLogin(on: boolean): void;
   /** Asks for another folder; when one is chosen the window reloads from it (PRD §3.7). */
   openFolder(): Promise<void>;
+  /** Called every second, also while the window is hidden and the page's own timers are held back. */
+  onBeat(fn: () => void): void;
   /** The computer woke from sleep. */
   onWake(fn: () => void): void;
 }

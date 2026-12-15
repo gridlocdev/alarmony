@@ -1,10 +1,10 @@
 # Development
 
-Alarmony is a TypeScript pnpm workspace. One Preact build runs in the browser and inside the Electron app. [Architecture](architecture.md) explains the layout, and the [product requirements](plans/prd.md) say exactly how everything behaves.
+Alarmony is a TypeScript pnpm workspace. One Preact build runs in the browser and inside the desktop app, a small Rust program around the system's web view ([Tauri](https://tauri.app)). [Architecture](architecture.md) explains the layout, and the [product requirements](plans/prd.md) say exactly how everything behaves.
 
 ## Getting set up
 
-You need Node 22.18 or later, pnpm (through corepack) and [just](https://github.com/casey/just). Run `just` on its own to list every recipe.
+You need Node 22.18 or later, pnpm (through corepack) and [just](https://github.com/casey/just). Run `just` on its own to list every recipe. The desktop app also needs [Rust](https://rustup.rs) 1.94 or newer and [what Tauri needs on your system](https://tauri.app/start/prerequisites/).
 
 ```bash
 just setup   # corepack enable, then pnpm install
@@ -17,7 +17,7 @@ just setup   # corepack enable, then pnpm install
 | `just run-web` | The web client on http://localhost:5173 with hot reload. It keeps `clock.json` in the browser's storage |
 | `just run-desktop` | The desktop app in dev mode (builds the web client first) |
 | `just cli <args>` | The `alarmony` command from source, for example `just cli alarms --dir /tmp/alarmony-try`. `just cli man` lists every command |
-| `just run-desktop-headless` | The desktop app with no window or Dock icon, on a throwaway folder removed when it exits, with DevTools on port 9334 (for automated checks) |
+| `just run-desktop-headless` | The desktop app with no window, Dock icon or sound, on a throwaway folder removed when it exits, answering requests on stdin (for automated checks) |
 
 The desktop app in dev mode uses your real `iCloud Drive/Alarmony` (or `Documents/Alarmony`). To try it on throwaway data, set `ALARMONY_USER_DATA` to another folder; the data folder then sits inside it:
 
@@ -28,19 +28,19 @@ ALARMONY_USER_DATA=/tmp/alarmony-try just run-desktop
 ## Checking your work
 
 ```bash
-just check        # everything CI runs: format, lint, typecheck, tests, build
+just check        # everything CI runs: format, lint, typecheck, tests, build, the Rust code
 just test         # the tests once (pass a file or -t "name" to narrow them)
 just test-watch   # the tests in watch mode
 just lint         # ESLint
 just typecheck    # tsc -b
-just fmt          # format every file with Prettier
+just fmt          # format every file with Prettier and cargo fmt
 just fmt-check    # check formatting without changing anything
 just fuzz         # the random-edit tests on 500 seeds (FUZZ_SEED=<n> replays one)
 just diagram      # redraw the save diagram in architecture.md from its table
 just e2e          # browser scenarios in headless Chromium (pass a file or -g "name")
-just e2e-webkit   # the same scenarios in WebKit, the engine of Safari
+just e2e-webkit   # the same scenarios in WebKit, the engine of Safari and of the desktop app on macOS and Linux
 just e2e-update   # accept new screenshots, after looking at the diff in .e2e-results
-just e2e-desktop  # the built desktop app starts headless on a throwaway folder
+just e2e-desktop  # the built desktop app, headless and silent, on throwaway folders
 just soak         # the random tests long, on new seeds from the clock: before a release, or while you're away
 just drive aria   # a quick headless look: cmd:"Stopwatch" key:Space shot:after aria
 ```
@@ -62,15 +62,15 @@ Every action is a command in `apps/web/src/app/commands.ts`: an id, a title, a o
 ## Building and packaging the desktop app
 
 ```bash
-just build                # the web client and the desktop main process
-just build-desktop        # the desktop app only, into apps/desktop/out
+just build                # the web client
+just build-desktop        # the desktop app for testing (a debug build, not packaged)
 just package-desktop      # a .dmg and .zip (macOS), AppImage (Linux) or installer (Windows)
-just package-desktop-dir  # an unpacked app only, faster for local testing
+just package-desktop-dir  # macOS: the .app only, faster for local testing
 just install-desktop      # macOS: package and install into /Applications
 ```
 
-- The package is signed ad hoc so it runs on Apple silicon. Swap the identity in `apps/desktop/electron-builder.yml` for a Developer ID to distribute it.
-- Packaging sets Electron fuses (`electronFuses` in `apps/desktop/electron-builder.yml`, applied before signing): the app can't be run as plain Node, `NODE_OPTIONS` and `--inspect` are ignored, it loads only from `app.asar` and checks that file's integrity, and `file://` pages get no extra privileges. Check a build with `npx @electron/fuses read --app apps/desktop/release/mac-arm64/Alarmony.app`.
+- The package is signed ad hoc so it runs on Apple silicon. Swap `signingIdentity` in `apps/desktop/src-tauri/tauri.conf.json` for a Developer ID to distribute it.
+- The release build has no developer tools, and the channel the checks use (`checks.rs`) is compiled into debug builds only. To check a package, run `codesign --verify --deep --strict` on the app.
 - `just install-desktop` moves an existing copy to the Trash first. If Alarmony is running, it asks first, quits it the normal way so it saves, installs, and opens it again; **Cancel** leaves it running and installs nothing.
 
 ### The app icon

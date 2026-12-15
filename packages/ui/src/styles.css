@@ -320,14 +320,14 @@ kbd {
 }
 /* The desktop app hides the title bar; the toolbar drags the window, its controls don't (PRD §5.1). */
 .al-unified .al-toolbar {
-  -webkit-app-region: drag;
+  --app-region: drag;
   padding-left: 80px;
 }
 .al-unified.al-fullscreen .al-toolbar {
   padding-left: 12px;
 }
 .al-unified :is(button, input, select, textarea, a, [role='dialog'], [role='alertdialog']) {
-  -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 .al-panel {
   flex: 1;

@@ -1,6 +1,6 @@
 # Architecture
 
-Alarmony is one TypeScript code base with two hosts and a command line. The browser and the Electron app run the same UI from one static build; the only thing that differs between them is where `clock.json` comes from. The CLI runs the same engine in Node.
+Alarmony is one TypeScript code base with two hosts and a command line. The browser and the desktop app run the same UI from one static build; the only thing that differs between them is where `clock.json` comes from. The CLI runs the same engine in Node.
 
 ```
      ┌──────────────── apps/web (Preact + signals, one Vite build) ────────────────┐
@@ -91,15 +91,23 @@ stateDiagram-v2
 
 ## Web (`apps/web`)
 
-- `main.tsx` picks a store (the native bridge in Electron, else the browser's storage, else memory), opens the session, and drives the controller: a tick every second, a frame loop while the stopwatch runs, and a refresh when the window comes back, every 15 seconds while it is in front and every minute while it is hidden.
+- `main.tsx` picks a store (the native bridge in the desktop app, else the browser's storage, else memory), opens the session, and drives the controller: a tick every second, a frame loop while the stopwatch runs, and a refresh when the window comes back and every 15 seconds (every minute in a browser tab that is hidden). `app/beat.ts` does both from the page's timers or from the desktop app's beat, whichever comes first.
 - `app/controller.ts`: the app's state as signals, and no timers of its own, so the tests drive it with a clock they move. `tick()` checks what is due and starts or stops ringing (PRD §9).
 - `app/commands.ts`: every command. ⌘K, the keys, the toolbar, the native menu bar (`nativeMenu.ts`) and the Keyboard Shortcuts window (`shortcuts.ts`) all read it.
 
 ## Desktop (`apps/desktop`)
 
-- `main.ts`: one window, loading the web build from `app://alarmony/`. The renderer is sandboxed with context isolation, IPC is accepted only from that origin, background throttling is off so a hidden window still rings on time, and sound plays without a click. Closing the window hides it; the page keeps running and the menu bar icon (tray) brings it back. While an alarm is on or a timer runs, it holds a power-save blocker against App Nap, and quitting asks first. A wake from sleep tells the page to check what is due.
-- `preload.cts` exposes `alarmonyNative`: load, save and save a copy of `clock.json`, set the menu bar and the tray (the page works out what it shows in `app/tray.ts`), open at login, Open Folder…, send menu commands, wake and full-screen changes to the page, and say whether the window uses the unified toolbar (`chrome`; macOS). The channels are listed in `bridge.ts`.
-- `paths.ts`: where the data lives, and whether the first start has to ask (`folder.json` remembers the answer). `background.ts`: the tray's menu and the questions you can turn off (`prefs.json`). `dialogs.ts`: every system dialog; a headless run skips them and lists them in `alarmonySkippedDialogs`, and the architecture test allows `dialog.*` nowhere else. `menu.ts`: the menu bar from the catalog plus the standard menus, and the edit menu for right-clicked text. `windowState.ts`: the window's size and place.
+The desktop app is a small Rust program ([Tauri](https://tauri.app)) that shows the built web client in the system's web view: WebKit on macOS and Linux, WebView2 on Windows. The web client is compiled into it, and the page can't leave it; links open in the browser. The code is in `apps/desktop/src-tauri/src`:
+
+- `bridge.js` runs in the page before its own scripts and exposes `alarmonyNative`: load, save and save a copy of `clock.json`, set the menu bar and the menu bar icon (the page works out what it shows in `app/tray.ts`), open at login, Open Folder…, send menu commands, beats, wake and full-screen changes to the page, and say whether the window uses the unified toolbar (`chrome`; macOS). It makes the toolbar drag the window, where styles mark it with `--app-region`.
+- `main.rs` has the commands behind the bridge, which are all the page can reach (it has no Tauri capabilities). Closing the window hides it; the page keeps running and the menu bar icon (`tray.rs`) brings it back. A page whose process dies, or never starts, is loaded again: three times at once, then once a minute.
+- `awake.rs` keeps ringing on time. WebKit runs a hidden page's timers seconds to most of a minute late, so this side calls the page every second (the beat) from a clock the system doesn't hold back: it opts out of App Nap, and it goes on while a menu or a dialog is open. The page then schedules the sound 90 seconds ahead (`sound/player.ts`), so nothing that holds the page back for a moment breaks it up. While an alarm is on or a timer runs, it also keeps the computer from going to sleep by itself. A wake from sleep tells the page to check what is due.
+- `quit.rs`: the question before quitting, and the wait for the page's saves, also when the Dock or the system quits the app.
+- `folder.rs` and `paths.rs`: where the data lives, and whether the first start has to ask (`folder.json` remembers the answer). `data_file.rs` reads and writes `clock.json` by the same rules as `packages/node-files`: versions, the lock file and atomic writes, so the app and the command line can work on one folder at once. `background.rs`: the icon's menu and the questions you can turn off (`prefs.json`).
+- `dialogs.rs`: every system dialog; a headless run skips them and lists them in `HeadlessLog`, and the architecture test allows them nowhere else. `notifications.rs` and `login_item.rs` are each system's own notifications and login items, recorded the same way. `menu.rs`: the menu bar from the catalog plus the standard menus. `window.rs` and `window_state.rs`: the window, its place, size and zoom.
+- `electron_import.rs` takes over, once, what the Electron versions kept in Chromium's storage: this device's settings, snoozes, what has rung, the zoom and edits they could not save.
+
+A headless run (`--headless` or `ALARMONY_HEADLESS=1`) has no window, icon or sound (`e2e/silence.js`), on a folder of its own. In a debug build it also answers requests on stdin (`checks.rs`): scripts for the page, menu items, keys, the window's state, lined-up answers to dialogs, the notices macOS sends at wake and log-out, and pictures of the page. `e2e/desktopApp.ts` drives it, because Playwright can't attach to the system's web view.
 
 ## CLI (`apps/cli`)
 
@@ -109,4 +117,4 @@ stateDiagram-v2
 
 ## Testing
 
-Vitest runs every package's `test/` folder in Node. The store adapters share one contract test; the engine and the save session have seeded random-operation tests; the web app's tests drive the `AppController` and the catalog against a `MemoryStore` with a clock they move; `controls.test.ts` checks [Controls](controls.md) against the catalog. Playwright runs the scenarios in `e2e/` in headless Chromium and WebKit, and the desktop smoke test starts Electron headless on a throwaway folder.
+Vitest runs every package's `test/` folder in Node. The store adapters share one contract test; the engine and the save session have seeded random-operation tests; the web app's tests drive the `AppController` and the catalog against a `MemoryStore` with a clock they move; `controls.test.ts` checks [Controls](controls.md) against the catalog. Playwright runs the scenarios in `e2e/` in headless Chromium and WebKit, and the desktop checks run the built app headless on throwaway folders, with its page hidden where that matters: they measure how late it rings and whether sound really plays.
