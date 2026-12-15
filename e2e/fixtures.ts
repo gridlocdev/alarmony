@@ -2,13 +2,20 @@
 // Every page runs on a clock that starts at NOW and keeps going; `page.clock.runFor(ms)` moves it on, which
 // finishes a timer without waiting for it.
 import { expect, test as base, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 import { NOW } from './server.ts';
+import { storedFiles } from './storedFiles.ts';
 
 export { expect };
 export { NOW } from './server.ts';
 
+/** WebKit plays sound even when headless, so every page goes through this. */
+const SILENCE = fileURLToPath(new URL('./silence.js', import.meta.url));
+
 export const test = base.extend({
-  page: async ({ page }, use) => {
+  page: async ({ page, browserName }, use) => {
+    await page.addInitScript({ path: SILENCE });
+    if (browserName === 'webkit') await page.addInitScript(storedFiles);
     await page.clock.install({ time: NOW });
     await use(page);
   },

@@ -14,3 +14,17 @@ export function keyFocus(el: Element | null): KeyFocus {
   if (el.closest('button, a[href], [role="tab"], [role="menuitem"]')) return 'control';
   return 'list';
 }
+
+/** Where a plain key means something: it types, or picks an option. */
+const TAKES_KEYS =
+  'input:not([type=checkbox], [type=radio], [type=range]), textarea, select, [contenteditable="true"]';
+
+/**
+ * Whether a key that no command takes does nothing where it was pressed: Backspace or a plain character outside a
+ * field. Left to WebKit, Backspace goes back a page, which leaves the app, and the others make a Mac app beep.
+ */
+export function isIdleKey(e: KeyboardEvent): boolean {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return false;
+  if (e.key !== 'Backspace' && (e.key.length !== 1 || e.key === ' ')) return false;
+  return !(e.target instanceof Element && e.target.closest(TAKES_KEYS));
+}

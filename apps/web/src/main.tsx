@@ -21,6 +21,7 @@ import {
   every,
   frames,
   listenKeys,
+  makeControlsTabStops,
   loadSettings,
   localRecovery,
   probeMenuCommand,
@@ -131,6 +132,7 @@ function browserOpenFolder(
 }
 
 async function start(): Promise<void> {
+  makeControlsTabStops();
   const choice = await chooseStore();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { session, notice } = await ClockSession.open(choice.store, { recovery: localRecovery(), zone });

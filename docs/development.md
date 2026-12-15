@@ -38,6 +38,7 @@ just fmt-check    # check formatting without changing anything
 just fuzz         # the random-edit tests on 500 seeds (FUZZ_SEED=<n> replays one)
 just diagram      # redraw the save diagram in architecture.md from its table
 just e2e          # browser scenarios in headless Chromium (pass a file or -g "name")
+just e2e-webkit   # the same scenarios in WebKit, the engine of Safari
 just e2e-update   # accept new screenshots, after looking at the diff in .e2e-results
 just e2e-desktop  # the built desktop app starts headless on a throwaway folder
 just soak         # the random tests long, on new seeds from the clock: before a release, or while you're away
@@ -46,7 +47,7 @@ just drive aria   # a quick headless look: cmd:"Stopwatch" key:Space shot:after 
 
 Tests live in each package's `test/` folder and run in Node with Vitest. `apps/web/test/controls.test.ts` fails when [Controls](controls.md) and the command catalog disagree, so update that page with any shortcut you add or change.
 
-Browser scenarios live in `e2e/`, one `test.describe` per `##` heading of [Features](features.md); `apps/web/test/features.test.ts` fails when a feature has no scenarios. They run against the built client served as static files, each in a fresh browser with empty storage, with the page clock starting at 15 January 2027 (`page.clock.runFor` moves it on, so a timer finishes without a wait). `random-ui.spec.ts` runs a few seeds of random commands, typing and keys; a failure prints `FUZZ_SEED=<n> just e2e -g random` to replay it.
+Browser scenarios live in `e2e/`, one `test.describe` per `##` heading of [Features](features.md); `apps/web/test/features.test.ts` fails when a feature has no scenarios. They run against the built client served as static files, each in a fresh browser with empty storage, with the page clock starting at 15 January 2027 (`page.clock.runFor` moves it on, so a timer finishes without a wait). `random-ui.spec.ts` runs a few seeds of random commands, typing and keys; a failure prints `FUZZ_SEED=<n> just e2e -g random` to replay it. Playwright's WebKit has no private file storage, so there `e2e/storedFiles.ts` stands in for it, and scenarios tagged `@browser-storage` run only in Chromium. Every page goes through `e2e/silence.js`, so nothing is heard.
 
 Check UI changes without a visible window: `just drive` (`just drive --phone` for an iPhone-sized touch screen), the scenarios, or the desktop app started with `just run-desktop-headless`. Never point a check at your real data: use `ALARMONY_USER_DATA` (and `ALARMONY_FOLDER`) for the desktop app.
 

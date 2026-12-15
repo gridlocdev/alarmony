@@ -191,7 +191,8 @@ test.describe('Alarms', () => {
     await page.keyboard.press('Enter');
     const editor = page.getByRole('dialog', { name: 'Edit Alarm' });
     await expect(editor.getByRole('textbox', { name: /^Time/ })).toBeFocused();
-    await page.keyboard.press('Home');
+    // Not Home: in a Mac app's text field it scrolls and leaves the caret where it is.
+    for (const _ of '7:30 PM') await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowUp');
     await expect(editor.getByRole('textbox', { name: /^Time/ })).toHaveValue('8:30 PM');
     await page.keyboard.press('Escape');
@@ -653,41 +654,45 @@ test.describe('Keeping your data', () => {
     await expect(card(page, /^Laundry, /)).toBeVisible();
   });
 
-  test('Open Folder moves the clock into a picked folder, and back to the browser', async ({ page }) => {
-    // The folder picker is the browser's own window; here it hands back a folder in the page's storage.
-    await page.addInitScript(() => {
-      Object.assign(window, {
-        showDirectoryPicker: async () =>
-          (await navigator.storage.getDirectory()).getDirectoryHandle('picked', { create: true }),
+  test(
+    'Open Folder moves the clock into a picked folder, and back to the browser',
+    { tag: '@browser-storage' },
+    async ({ page }) => {
+      // The folder picker is the browser's own window; here it hands back a folder in the page's storage.
+      await page.addInitScript(() => {
+        Object.assign(window, {
+          showDirectoryPicker: async () =>
+            (await navigator.storage.getDirectory()).getDirectoryHandle('picked', { create: true }),
+        });
       });
-    });
-    await openApp(page);
-    await newTimer(page, '10m', 'Laundry');
-    await expect(saved(page)).toBeAttached();
-    const loaded = page.waitForEvent('load');
-    await runCommand(page, 'Open Folder');
-    await loaded;
-    await page.getByRole('tablist', { name: 'Clock' }).waitFor();
-    await expect(where(page, 'picked')).toBeVisible();
-    await expect(card(page, /^Laundry, /)).toBeVisible();
+      await openApp(page);
+      await newTimer(page, '10m', 'Laundry');
+      await expect(saved(page)).toBeAttached();
+      const loaded = page.waitForEvent('load');
+      await runCommand(page, 'Open Folder');
+      await loaded;
+      await page.getByRole('tablist', { name: 'Clock' }).waitFor();
+      await expect(where(page, 'picked')).toBeVisible();
+      await expect(card(page, /^Laundry, /)).toBeVisible();
 
-    await newTimer(page, '5m', 'Tea');
-    await expect(saved(page)).toBeAttached();
-    const inFolder = await page.evaluate(async () => {
-      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('picked');
-      const text = await (await (await dir.getFileHandle('clock.json')).getFile()).text();
-      return (JSON.parse(text) as { timers: { label: string }[] }).timers.map((t) => t.label);
-    });
-    expect(inFolder.sort()).toEqual(['Laundry', 'Tea']);
-    expect(((await readClock(page))?.timers as unknown[]).length).toBe(1);
+      await newTimer(page, '5m', 'Tea');
+      await expect(saved(page)).toBeAttached();
+      const inFolder = await page.evaluate(async () => {
+        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('picked');
+        const text = await (await (await dir.getFileHandle('clock.json')).getFile()).text();
+        return (JSON.parse(text) as { timers: { label: string }[] }).timers.map((t) => t.label);
+      });
+      expect(inFolder.sort()).toEqual(['Laundry', 'Tea']);
+      expect(((await readClock(page))?.timers as unknown[]).length).toBe(1);
 
-    const back = page.waitForEvent('load');
-    await runCommand(page, 'Use This Browser');
-    await back;
-    await page.getByRole('tablist', { name: 'Clock' }).waitFor();
-    await expect(where(page, 'Stored in this browser')).toBeVisible();
-    await expect(card(page, /^Tea, /)).toBeVisible();
-  });
+      const back = page.waitForEvent('load');
+      await runCommand(page, 'Use This Browser');
+      await back;
+      await page.getByRole('tablist', { name: 'Clock' }).waitFor();
+      await expect(where(page, 'Stored in this browser')).toBeVisible();
+      await expect(card(page, /^Tea, /)).toBeVisible();
+    },
+  );
 
   test('a browser whose own storage won’t open still starts, keeping the clock for this tab', async ({
     page,
@@ -1066,6 +1071,52 @@ test.describe('Commands and shortcuts', () => {
     await expect(eggs).toBeFocused();
     await expect(eggs).toHaveClass(/al-focus/);
     await expect(pasta).not.toHaveClass(/al-selected|al-focus/);
+    expect(errors).toEqual([]);
+  });
+
+  test('Tab and a click give a control the keyboard, and a key that does nothing is kept from the browser', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    const plus = page.getByRole('button', { name: 'New Timer' });
+    const tab = page.getByRole('tab', { name: 'Timers' });
+    await tab.click();
+    await expect(tab).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(plus).toBeFocused();
+    await tab.click();
+    await plus.click();
+    const add = page.getByRole('dialog', { name: 'New Timer' });
+    await expect(add.getByRole('textbox', { name: 'Length' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(add).toBeHidden();
+    await expect(plus, 'a dialog gives the keyboard back to the button that opened it').toBeFocused();
+
+    await page.keyboard.press('ControlOrMeta+Comma');
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    const volume = settings.getByRole('slider', { name: 'Volume' });
+    await volume.click();
+    await expect(volume).toBeFocused();
+    const ring = settings.getByRole('checkbox', { name: 'Ring on this device' });
+    await ring.click();
+    await expect(ring).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(ring).toBeChecked();
+    await page.keyboard.press('Escape');
+
+    // Left to WebKit, Backspace goes back a page and a plain key makes a Mac app beep.
+    await page.evaluate(() => {
+      const taken: string[] = [];
+      Object.assign(globalThis, { taken });
+      addEventListener('keydown', (e) => void (e.defaultPrevented && taken.push(e.key)));
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    for (const key of ['Backspace', 'q', 'Tab']) await page.keyboard.press(key);
+    expect(await page.evaluate(() => (globalThis as unknown as { taken: string[] }).taken)).toEqual([
+      'Backspace',
+      'q',
+    ]);
     expect(errors).toEqual([]);
   });
 

@@ -28,5 +28,5 @@ export {
   type Shortcut,
   type ShortcutEvent,
 } from './shortcut.ts';
-export { keyFocus, listenKeys } from './keys.ts';
+export { isIdleKey, keyFocus, listenKeys } from './keys.ts';
 export { PROBE_IDLE_MS, probeMenuCommand, startKeyProbe, type ProbeHandlers } from './keyProbe.ts';

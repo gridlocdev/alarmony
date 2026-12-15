@@ -15,7 +15,7 @@ export function trapIndex(count: number, current: number, backwards: boolean): n
 /** The elements inside `root` that Tab stops on, in document order, skipping hidden ones. */
 export function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => !el.closest('[hidden], [inert]') && el.getClientRects().length > 0,
+    (el) => !el.matches(':disabled') && !el.closest('[hidden], [inert]') && el.getClientRects().length > 0,
   );
 }
 

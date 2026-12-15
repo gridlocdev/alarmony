@@ -42,7 +42,7 @@ export function Dialog(props: {
         after(0, () => {
           const active = document.activeElement;
           if (!active || active === document.body)
-            area.querySelector<HTMLElement>('[data-nav][tabindex="0"]')?.focus();
+            area.querySelector<HTMLElement>('[data-nav][data-id][tabindex="0"]')?.focus();
         });
       else if (previous?.isConnected && previous !== document.body) previous.focus();
     };

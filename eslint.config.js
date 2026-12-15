@@ -43,6 +43,13 @@ export default tseslint.config(
     },
   },
   {
+    // Runs in the page.
+    files: ['e2e/silence.js'],
+    languageOptions: {
+      globals: { AudioNode: 'readonly', AudioDestinationNode: 'readonly', OfflineAudioContext: 'readonly' },
+    },
+  },
+  {
     // Build scripts run in Node.
     files: ['**/scripts/**/*.mjs'],
     languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly' } },

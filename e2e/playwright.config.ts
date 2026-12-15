@@ -22,6 +22,14 @@ export default defineConfig({
   },
   projects: [
     { name: 'web', testIgnore: /desktop\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+    // The engine of the desktop app on macOS (WKWebView) and Linux (WebKitGTK), and of Safari.
+    {
+      name: 'webkit',
+      testIgnore: /desktop\.spec\.ts/,
+      // Scenarios about what only a browser with a private file system can keep (storedFiles.ts).
+      grepInvert: /@browser-storage/,
+      use: { ...devices['Desktop Safari'] },
+    },
     { name: 'desktop', testMatch: /desktop\.spec\.ts/ },
   ],
   webServer: {

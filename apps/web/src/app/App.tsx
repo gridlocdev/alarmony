@@ -1,5 +1,5 @@
 import { useRef } from 'preact/hooks';
-import { keyFocus, type CommandCatalog } from '@alarmony/ui';
+import { isIdleKey, keyFocus, type CommandCatalog } from '@alarmony/ui';
 import { arrowNavigate } from './arrowNav.ts';
 import { panelFocusIn, panelFocusOut } from './focus.ts';
 import { TABS, type AppController } from './controller.ts';
@@ -19,7 +19,10 @@ export function handleKey(app: AppController, catalog: CommandCatalog, e: Keyboa
   app.unlockSound();
   if (arrowNavigate(app, e)) return e.preventDefault();
   const result = catalog.forEvent(e, keyFocus(document.activeElement));
-  if (!result) return;
+  if (!result) {
+    if (isIdleKey(e)) e.preventDefault();
+    return;
+  }
   e.preventDefault();
   if (result.kind === 'run') catalog.run(result.command.id);
 }

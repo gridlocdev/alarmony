@@ -109,4 +109,4 @@ stateDiagram-v2
 
 ## Testing
 
-Vitest runs every package's `test/` folder in Node. The store adapters share one contract test; the engine and the save session have seeded random-operation tests; the web app's tests drive the `AppController` and the catalog against a `MemoryStore` with a clock they move; `controls.test.ts` checks [Controls](controls.md) against the catalog. Playwright runs the scenarios in `e2e/` in headless Chromium, and the desktop smoke test starts Electron headless on a throwaway folder.
+Vitest runs every package's `test/` folder in Node. The store adapters share one contract test; the engine and the save session have seeded random-operation tests; the web app's tests drive the `AppController` and the catalog against a `MemoryStore` with a clock they move; `controls.test.ts` checks [Controls](controls.md) against the catalog. Playwright runs the scenarios in `e2e/` in headless Chromium and WebKit, and the desktop smoke test starts Electron headless on a throwaway folder.

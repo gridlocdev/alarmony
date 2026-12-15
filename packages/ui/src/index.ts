@@ -95,6 +95,7 @@ export {
   type NativeMenuItem,
   type Shortcut,
   type ShortcutEvent,
+  isIdleKey,
   keyFocus,
   listenKeys,
   probeMenuCommand,
@@ -109,3 +110,4 @@ export { focusables, trapIndex, trapTab } from './components/focusTrap.ts';
 export { Icon } from './components/Icon.tsx';
 export { ListPopup, listStep } from './components/ListPopup.tsx';
 export { PopupMenu, menuMove } from './components/PopupMenu.tsx';
+export { makeControlsTabStops } from './components/tabStops.ts';
