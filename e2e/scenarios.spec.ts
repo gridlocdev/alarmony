@@ -9,6 +9,7 @@ import {
   openApp,
   notice,
   readClock,
+  loudness,
   runCommand,
   saved,
   test,
@@ -483,6 +484,25 @@ test.describe('Ringing', () => {
     await expect(card(page, /^Tea, done$/)).toBeVisible();
     await page.clock.runFor(60_000);
     await expect(sheet, 'it rings once').toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test('the sound goes on while the page’s timers are held back, and stops with Stop', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await newTimer(page, '1m', 'Tea');
+    await page.clock.runFor(61_000);
+    const stop = page.getByRole('alertdialog').getByRole('button', { name: 'Stop' });
+    await expect(stop).toBeVisible();
+    // From here the page's clock stands still, so no timer runs; the sound is real. A cycle of Chimes is 2.6 s.
+    await page.waitForTimeout(3000);
+    await expect.poll(() => loudness(page), { intervals: [50], timeout: 3000 }).toBeGreaterThan(0.001);
+    await stop.click();
+    await page.waitForTimeout(300);
+    for (let i = 0; i < 10; i++) {
+      expect(await loudness(page)).toBe(0);
+      await page.waitForTimeout(100);
+    }
     expect(errors).toEqual([]);
   });
 

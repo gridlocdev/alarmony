@@ -43,6 +43,7 @@ import { freshAnnouncement } from './announce.ts';
 import { clockTime } from './time.ts';
 import { trayState } from './tray.ts';
 import { ItemMenu } from './itemMenu.ts';
+import { SILENT, type SoundOut } from './soundOut.ts';
 
 /** How long a notice stays (PRD §5.3). */
 export const NOTICE_MS = 5000;
@@ -92,25 +93,6 @@ export interface AppDeps {
   /** Desktop only: asks for another folder and reloads from it (PRD §3.7). */
   readonly openFolder?: () => Promise<void>;
 }
-
-/** The sound player as the controller uses it. */
-export interface SoundOut {
-  readonly allowed: boolean;
-  readonly ringing: boolean;
-  unlock(): void;
-  ring(id: string, volume: number): void;
-  stop(): void;
-  preview(id: string, volume: number): void;
-}
-
-const SILENT: SoundOut = {
-  allowed: true,
-  ringing: false,
-  unlock: () => undefined,
-  ring: () => undefined,
-  stop: () => undefined,
-  preview: () => undefined,
-};
 
 const shown = (tab: Tab): Tab => (TABS.some((t) => t.id === tab) ? tab : 'world');
 /** What decides when an alarm rings: a change to any of it starts its due times afresh. */
@@ -393,6 +375,7 @@ export class AppController {
       this.clock.value = now;
       this.#checkDue(now);
     });
+    this.#sound.tick();
   }
 
   /** Every frame while the stopwatch shows and runs. */

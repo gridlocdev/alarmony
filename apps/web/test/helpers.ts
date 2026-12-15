@@ -10,7 +10,8 @@ import {
   type RungLog,
 } from '@alarmony/ui';
 import { buildCommands } from '../src/app/commands.ts';
-import { AppController, type SoundOut } from '../src/app/controller.ts';
+import { AppController } from '../src/app/controller.ts';
+import type { SoundOut } from '../src/app/soundOut.ts';
 
 /** 2026-03-10, a Tuesday, at noon. */
 export const NOW = new Date(2026, 2, 10, 12).getTime();
@@ -33,6 +34,7 @@ export function fakeSound(allowed = true) {
       calls.push(`ring ${id}`);
       ringing = true;
     },
+    tick: () => undefined,
     stop() {
       if (ringing) calls.push('stop');
       ringing = false;

@@ -110,6 +110,7 @@ export {
   alarmKey,
   dueNow,
   nextDueAt,
+  RAMP_MS,
   rampVolume,
   shouldRing,
   snoozeKey,

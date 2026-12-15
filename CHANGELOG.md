@@ -6,6 +6,7 @@
 - **Edit Timer** and **Edit Alarm** now work the same way: there is a **Done** button and no Cancel, your changes are kept however you close the editor (Done, Escape or a click outside), and one Undo takes the whole edit back. A time or length that doesn't read keeps the editor open on Done, and is left as it was on Escape.
 - **⌘↩** (**Ctrl+Enter** on Windows and Linux) saves or submits any open window from whichever field you are in, just like its main button. It does nothing while that button is greyed out, or when the button would overwrite something (**Keep Mine**, **Restore**).
 - In Safari, Tab reaches every button, checkbox and menu, a button you click takes the keyboard, and Backspace with nothing selected no longer goes back a page.
+- A ringing sound no longer breaks up while its tab is in the background.
 
 ## 1.0.0
 

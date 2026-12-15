@@ -78,6 +78,15 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
+/** How loud the page is now, measured before `silence.js` mutes it; 0 is silence. */
+export const loudness = (page: Page) =>
+  page.evaluate(() => {
+    const { meter } = (globalThis as unknown as { checkedSound: { meter: AnalyserNode } }).checkedSound;
+    const wave = new Float32Array(meter.fftSize);
+    meter.getFloatTimeDomainData(wave);
+    return Math.max(...wave.map(Math.abs));
+  });
+
 /** The ⌘K menu: a dialog named "Command menu" holding a combobox, with an option for each entry. */
 export const commandMenu = (page: Page) => page.getByRole('dialog', { name: 'Command menu' });
 

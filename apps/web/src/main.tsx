@@ -18,7 +18,6 @@ import {
   savedFolder,
   type PickedFolder,
   deviceMemory,
-  every,
   frames,
   listenKeys,
   makeControlsTabStops,
@@ -33,16 +32,13 @@ import { FolderGate } from './app/FolderGate.tsx';
 import { NO_FOLDER_MESSAGE, openBrowserFolder, openFolderCopy } from './app/transfer.ts';
 import { canPickFolderFiles } from './app/folderInput.ts';
 import { buildCommands } from './app/commands.ts';
+import { startClock } from './app/beat.ts';
 import { AppController } from './app/controller.ts';
 import { nativeBridge } from './app/native.ts';
 import { menuSender, nativeMenu, watchMenuInputs } from './app/nativeMenu.ts';
 import { followSelection } from './app/focus.ts';
 import pkg from '../package.json';
 
-/** How often an open window looks for changes made elsewhere (PRD §3.5). */
-const REFRESH_MS = 15_000;
-/** The countdowns move, and due timers are checked, once a second (PRD §9.5). */
-const TICK_MS = 1000;
 const root = document.getElementById('app')!;
 const native = nativeBridge();
 
@@ -147,7 +143,7 @@ async function start(): Promise<void> {
     settings: loadSettings(),
     rung: rungLog(Date.now()),
     after,
-    sound: new SoundPlayer(),
+    sound: new SoundPlayer({ needsClick: !native }),
     ...(native
       ? {
           // Saves still waiting go to the old folder before the window reloads from the new one.
@@ -171,8 +167,8 @@ async function start(): Promise<void> {
     else document.documentElement.dataset.theme = theme;
   });
   effect(() => (app.wantsFrames.value ? frames(() => app.tickFrame()) : undefined));
-  app.tick();
-  every(TICK_MS, () => app.tick());
+  // The desktop app looks for changes as often with its window hidden, so it rings what was added elsewhere on time.
+  const { refresh } = startClock(app, () => !native && document.hidden);
   listenKeys(document, (e) => handleKey(app, catalog, e));
 
   // Saves still waiting when the tab closes are kept by the recovery snapshot; ask the browser to wait.
@@ -184,10 +180,8 @@ async function start(): Promise<void> {
   if (import.meta.env.DEV) Object.assign(globalThis, { alarmony: { app, catalog } });
 
   // Changes made elsewhere show up when the window comes back, and every so often, hidden or not (PRD §3.5).
-  const refresh = () => void app.refreshFromFile(document.hidden);
   addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', refresh);
-  every(REFRESH_MS, refresh);
 
   if (native) {
     const html = document.documentElement.classList;
@@ -205,7 +199,7 @@ async function start(): Promise<void> {
       }
       catalog.run(id);
     });
-    // The menu bar icon follows the page; Electron rebuilds its menu each time, so only changes are sent (PRD §15).
+    // The menu bar icon follows the page, and only changes are sent (PRD §15).
     let lastTray = '';
     effect(() => {
       const state = app.tray.value;
