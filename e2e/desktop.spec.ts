@@ -58,8 +58,11 @@ async function launch(extra: NodeJS.ProcessEnv = {}): Promise<void> {
 
 const writeClock = (clock: object) =>
   writeFileSync(path.join(folder, 'clock.json'), `${JSON.stringify(clock, null, 2)}\n`);
-const savedClock = (from = folder) =>
-  JSON.parse(readFileSync(path.join(from, 'clock.json'), 'utf8')) as typeof CLOCK;
+const savedClock = () =>
+  JSON.parse(readFileSync(path.join(folder, 'clock.json'), 'utf8')) as {
+    format: number;
+    timers: { label: string; state: string; endsAt: string | null }[];
+  };
 const exists = (selector: string) => app.evaluate((s) => document.querySelector(s) !== null, selector);
 const drawn = () => expect.poll(() => exists('[role=tablist]'), 'the page has drawn').toBe(true);
 const text = (selector = 'body') =>
@@ -117,34 +120,69 @@ const bridge = (call: string, ...args: unknown[]) =>
     [call, args] as [string, unknown[]],
   );
 
-/** What ringing left behind: when sound first played, measured on its way to the (muted) speakers. */
+/** What the page was told and what it played (muted). */
 interface Heard {
+  /** When the app called the page. */
   beats: number[];
+  /** How often it was told that the computer woke. */
+  wakes: number;
+  /** When the first note starts, as the page scheduled it. */
   soundAt: number | null;
+  /** The sound engine's state, and whether anything but silence came out of it. */
   state: string | null;
+  loud: boolean;
 }
 
-/** Listens, at every beat, to what the page plays. */
+/** Notes every beat, and every note the page starts. */
 const listen = () =>
   app.evaluate(() => {
     const g = globalThis as unknown as {
       heard: Heard;
-      alarmonyNative: { onBeat(fn: () => void): void };
+      alarmonyNative: { onBeat(fn: () => void): void; onWake(fn: () => void): void };
+    };
+    g.heard = { beats: [], wakes: 0, soundAt: null, state: null, loud: false };
+    g.alarmonyNative.onBeat(() => g.heard.beats.push(Date.now()));
+    g.alarmonyNative.onWake(() => g.heard.wakes++);
+    for (const { prototype } of [OscillatorNode, AudioBufferSourceNode]) {
+      const start = prototype.start as (...args: number[]) => void;
+      prototype.start = function (this: AudioScheduledSourceNode, when = 0, ...rest: number[]) {
+        g.heard.soundAt ??= Date.now() + Math.max(0, when - this.context.currentTime) * 1000;
+        start.call(this, when, ...rest);
+      };
+    }
+  });
+
+const heard = () =>
+  app.evaluate(() => {
+    const g = globalThis as unknown as {
+      heard: Heard;
       checkedSound?: { ctx: AudioContext; meter: AnalyserNode };
     };
-    g.heard = { beats: [], soundAt: null, state: null };
-    g.alarmonyNative.onBeat(() => {
-      g.heard.beats.push(Date.now());
-      if (!g.checkedSound || g.heard.soundAt !== null) return;
+    if (g.checkedSound) {
       const wave = new Float32Array(g.checkedSound.meter.fftSize);
       g.checkedSound.meter.getFloatTimeDomainData(wave);
-      if (wave.some((v) => v !== 0)) {
-        g.heard.soundAt = Date.now();
-        g.heard.state = g.checkedSound.ctx.state;
-      }
-    });
+      g.heard.loud ||= wave.some((v) => v !== 0);
+      g.heard.state = g.checkedSound.ctx.state;
+    }
+    return g.heard;
   });
-const heard = () => app.evaluate(() => (globalThis as unknown as { heard: Heard }).heard);
+
+/** Waits for sound that comes out, and checks that it started within 3 s of `due`. */
+async function rangAt(due: number, timeout = 5000): Promise<void> {
+  await expect.poll(async () => (await heard()).loud, { timeout, message: 'sound plays' }).toBe(true);
+  const { soundAt, state } = await heard();
+  expect(state).toBe('running');
+  expect(soundAt! - due, 'it rang too early').toBeGreaterThanOrEqual(-50);
+  expect(soundAt! - due, 'how late it rang').toBeLessThan(3000);
+}
+
+/** The app has gone on calling the page, with no gap a ring could fall into. */
+async function beatsKept(): Promise<void> {
+  const { beats } = await heard();
+  expect(beats.length, 'the app calls the page').toBeGreaterThan(1);
+  const gaps = beats.slice(1).map((at, n) => at - beats[n]!);
+  expect(Math.max(...gaps), 'the longest the page went without a beat').toBeLessThan(3000);
+}
 
 /** The app's own claims on the Mac staying awake. */
 const claims = () =>
@@ -453,13 +491,8 @@ test.describe('Ringing', () => {
     expect(await app.evaluate(() => document.hidden), 'the page knows it is hidden').toBe(true);
     await app.closeWindow();
     await listen();
-    await expect.poll(async () => (await heard()).soundAt, { timeout: 90_000 }).not.toBeNull();
-    const { soundAt, state, beats } = await heard();
-    expect(state).toBe('running');
-    expect(soundAt! - due.getTime()).toBeGreaterThanOrEqual(0);
-    expect(soundAt! - due.getTime(), 'how late it rang').toBeLessThan(3000);
-    const gaps = beats.slice(1).map((at, n) => at - beats[n]!);
-    expect(Math.max(...gaps), 'the longest the page went without a beat').toBeLessThan(3000);
+    await rangAt(due.getTime(), 90_000);
+    await beatsKept();
     const log = await app.log();
     expect(log.notifications).toEqual([expect.stringMatching(/^Wake up · /)]);
 
@@ -485,21 +518,22 @@ test.describe('Ringing', () => {
     for (const pid of all) process.kill(pid, 'SIGCONT');
     const woke = Date.now();
     await app.request('woke');
-    await expect.poll(async () => (await heard()).soundAt).not.toBeNull();
-    expect((await heard()).soundAt! - woke, 'how late it rang').toBeLessThan(3000);
+    await rangAt(woke);
+    expect((await heard()).wakes, 'the page is told the computer woke').toBe(1);
     expect((await app.log()).notifications).toEqual(['Egg · Timer done']);
   });
 
   test('a timer rings while a dialog of the system waits for an answer', async () => {
     test.skip(!MAC, 'runs the loop of a macOS dialog');
     writeClock({ ...CLOCK, timers: [running(4)] });
-    const due = Date.now() + 4000;
+    const due = Date.parse(savedClock().timers[0]!.endsAt!);
     await launch({ ALARMONY_HIDDEN_PAGE: '1' });
     await listen();
-    await app.request('modal', String(Math.max(due - Date.now(), 0) + 5000));
-    await wait(due + 5000 - Date.now());
-    const { soundAt } = await heard();
-    expect(soundAt! - due, 'how late it rang').toBeLessThan(3000);
+    await app.request('modal', String(due - Date.now() + 5000));
+    // The page answers while the dialog is up, so this ends before it does.
+    await rangAt(due, 8000);
+    await beatsKept();
+    expect(Date.now(), 'the dialog is still up').toBeLessThan(due + 5000);
   });
 });
 
