@@ -28,7 +28,10 @@ export interface TrayState {
   readonly next: string | null;
   /** One line per running timer: "Bread, 9:41 left". */
   readonly timers: readonly string[];
-  /** An alarm is on or a timer runs: quitting asks first, and the app stays awake enough to ring. */
+  /**
+   * An alarm is on or a timer runs: quitting asks first, and the app stays awake enough to ring. A snoozed alarm,
+   * a one-time one included, is on until its snooze has rung and been stopped.
+   */
   readonly armed: boolean;
 }
 

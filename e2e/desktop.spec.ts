@@ -636,6 +636,28 @@ test.describe('Desktop in the background', () => {
     await expect.poll(claims).toBe('');
   });
 
+  test('a snoozed one-time alarm keeps the Mac awake, and Quit asks first', async () => {
+    // Due two minutes ago: it rings at start, as it came due within the last 10 minutes.
+    const due = new Date(Date.now() - 120_000);
+    const two = (n: number) => String(n).padStart(2, '0');
+    const time = `${two(due.getHours())}:${two(due.getMinutes())}`;
+    const once = `${due.getFullYear()}-${two(due.getMonth() + 1)}-${two(due.getDate())}T${time}`;
+    const alarm = { id: 'a1', time, days: [], label: 'Wake up', sound: 'chimes', snooze: true };
+    writeClock({ ...CLOCK, alarms: [{ ...alarm, enabled: true, once }] });
+    await launch();
+    await expect
+      .poll(async () => (await app.tray()).menu[1])
+      .toMatchObject({ button: { id: 'ringing.snooze' } });
+    await app.clickMenu('ringing.snooze');
+    await expect.poll(async () => (await app.tray()).menu[0]).toMatchObject({ button: { id: 'app:show' } });
+    if (MAC) await expect.poll(claims).toContain('An alarm or a timer is on');
+    await app.answer({ button: 0 });
+    await app.quit();
+    await expect.poll(async () => (await app.log()).dialogs).toEqual(['Quit Alarmony?']);
+    await wait(500);
+    expect(app.process.exitCode, 'Keep Running').toBeNull();
+  });
+
   test('a page that crashes comes back by itself, so its timers still ring', async () => {
     test.skip(!MAC, 'ends the page’s process by its number');
     writeClock({ ...CLOCK, timers: [running(8)] });

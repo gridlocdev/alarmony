@@ -1,6 +1,7 @@
 // The desktop menu bar icon's state, as the page works it out (PRD §15).
 import { describe, expect, it } from 'vitest';
-import { addAlarm, addTimer, toggleAlarm } from '@alarmony/core';
+import { addAlarm, addTimer, deleteAlarm, toggleAlarm } from '@alarmony/core';
+import { deviceMemory } from '@alarmony/ui';
 import { NOW, makeApp } from './helpers.ts';
 
 describe('the menu bar icon', () => {
@@ -44,5 +45,38 @@ describe('the menu bar icon', () => {
     expect(app.tray.value).toMatchObject({ ringing: false, next: null, armed: false });
     app.edit(toggleAlarm(app.data.peek(), 'a1', clock.at, app.zone)!, 'Turn on');
     expect(app.tray.value).toMatchObject({ next: 'Next: Lunch, 12:30 PM', armed: true });
+  });
+
+  it('stays armed while a one-time alarm is snoozed, until its snooze has rung and been stopped', async () => {
+    const { app, clock, catalog } = await makeApp();
+    const fields = { time: '12:30', days: [], label: 'Lunch', sound: 'bells', snooze: true };
+    app.edit(addAlarm(app.data.peek(), 'a1', fields, NOW, app.zone), 'New alarm');
+    clock.at = NOW + 30 * 60_000;
+    app.tick();
+    catalog.run('ringing.snooze');
+    expect(app.tray.value).toMatchObject({ ringing: false, next: null, armed: true });
+    clock.at = NOW + 39 * 60_000;
+    app.tick();
+    expect(app.tray.value).toMatchObject({ ringing: true, armed: true });
+    app.stopAll();
+    expect(app.tray.value.armed).toBe(false);
+  });
+
+  it('is armed at start for a snooze this device remembers', async () => {
+    const memory = deviceMemory(false);
+    memory.setSnoozes([{ id: 'a1', label: 'Lunch', sound: 'bells', at: NOW + 60_000 }]);
+    const { app } = await makeApp(null, { memory });
+    expect(app.tray.value.armed).toBe(true);
+  });
+
+  it('stops counting a snooze once its alarm is deleted', async () => {
+    const { app, clock, catalog } = await makeApp();
+    const fields = { time: '12:30', days: [], label: 'Lunch', sound: 'bells', snooze: true };
+    app.edit(addAlarm(app.data.peek(), 'a1', fields, NOW, app.zone), 'New alarm');
+    clock.at = NOW + 30 * 60_000;
+    app.tick();
+    catalog.run('ringing.snooze');
+    app.edit(deleteAlarm(app.data.peek(), 'a1')!, 'Delete alarm');
+    expect(app.tray.value.armed).toBe(false);
   });
 });

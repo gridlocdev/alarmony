@@ -26,6 +26,7 @@ import {
   type ClockData,
   type Due,
   type Op,
+  type Snooze,
   type Timer,
 } from '@alarmony/core';
 import {
@@ -126,6 +127,8 @@ export class AppController {
   readonly ringing = signal<readonly Due[]>([]);
   /** Something rings but the browser won't play sound until the page is clicked (PRD §9.4). */
   readonly soundWaiting = signal(false);
+  /** The alarms snoozed on this device that haven't rung again yet (PRD §9.2). */
+  readonly snoozes: Signal<readonly Snooze[]>;
 
   /** The stopwatch display needs every frame. */
   readonly wantsFrames = computed(
@@ -173,6 +176,7 @@ export class AppController {
     this.#saveSettings = deps.saveSettings ?? ((s) => void saveSettings(s));
     this.zone = deps.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
     this.#memory = deps.memory ?? deviceMemory(false);
+    this.snoozes = signal(this.#memory.snoozes());
     this.#notify = deps.notify ?? (() => undefined);
     this.#askToNotify = deps.askToNotify ?? (() => undefined);
     const now = deps.now();
@@ -398,6 +402,7 @@ export class AppController {
       zone: this.zone,
       format: this.settings.value.timeFormat,
       ringing: this.ringing.value,
+      snoozes: this.snoozes.value,
       countdown: this.settings.value.menuBarCountdown,
     }),
   );
@@ -424,12 +429,12 @@ export class AppController {
   }
 
   #checkDue(now: number): void {
-    const snoozes = this.#memory.snoozes();
+    const snoozes = this.snoozes.peek();
     const window: AlarmWindow = { zone: this.zone, since: (a) => this.#sinceFor(a, now), snoozes };
     const due = dueNow(this.data.peek(), now, this.#rung.keys(), window);
     // Due times before this check have been seen; later checks needn't look so far back.
     for (const e of this.#alarmSince.values()) e.since = Math.max(e.since, now - RING_LATE_MS);
-    if (snoozes.some((s) => s.at <= now)) this.#memory.setSnoozes(snoozes.filter((s) => s.at > now));
+    if (snoozes.some((s) => s.at <= now)) this.#setSnoozes(snoozes.filter((s) => s.at > now));
     if (now - this.#seenSaved >= SEEN_EVERY_MS) {
       this.#seenSaved = now;
       this.#memory.setSeen(now);
@@ -513,9 +518,14 @@ export class AppController {
       return t !== undefined && timerKey(t) === r.key;
     });
     if (left.length !== list.length) this.#setRinging(left);
-    const snoozes = this.#memory.snoozes();
+    const snoozes = this.snoozes.peek();
     const kept = snoozes.filter((s) => alarms.get(s.id)?.enabled === true);
-    if (kept.length !== snoozes.length) this.#memory.setSnoozes(kept);
+    if (kept.length !== snoozes.length) this.#setSnoozes(kept);
+  }
+
+  #setSnoozes(list: readonly Snooze[]): void {
+    this.#memory.setSnoozes(list);
+    this.snoozes.value = list;
   }
 
   /** Stop one ringing item (PRD §9.2): the sound stops; the timer stays finished until dismissed. */
@@ -532,8 +542,8 @@ export class AppController {
     const d = this.ringing.peek().find((r) => r.key === key);
     if (!d?.snooze) return;
     const at = this.now() + this.data.peek().settings.snoozeMinutes * 60_000;
-    const snoozes = this.#memory.snoozes().filter((s) => s.id !== d.id);
-    this.#memory.setSnoozes([...snoozes, { id: d.id, label: d.label, sound: d.sound, at }]);
+    const snoozes = this.snoozes.peek().filter((s) => s.id !== d.id);
+    this.#setSnoozes([...snoozes, { id: d.id, label: d.label, sound: d.sound, at }]);
     this.stopRinging(key);
     const name = d.label ? `“${d.label}”` : 'the alarm';
     this.say(`Snoozed ${name} until ${clockTime(at, this.settings.peek().timeFormat)}.`);
