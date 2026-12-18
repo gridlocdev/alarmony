@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { appDataFolder, parseFolderFile } from '../src/index.ts';
 
@@ -15,7 +14,8 @@ describe('folder.json', () => {
     expect(appDataFolder('linux', {}, '/home/me')).toBe('/home/me/.config/Alarmony');
     expect(appDataFolder('linux', { XDG_CONFIG_HOME: '/cfg' }, '/home/me')).toBe('/cfg/Alarmony');
     expect(appDataFolder('win32', { APPDATA: 'C:\\Users\\me\\AppData\\Roaming' }, 'C:\\Users\\me')).toBe(
-      path.join('C:\\Users\\me\\AppData\\Roaming', 'Alarmony'),
+      'C:\\Users\\me\\AppData\\Roaming\\Alarmony',
     );
+    expect(appDataFolder('win32', {}, 'C:\\Users\\me')).toBe('C:\\Users\\me\\AppData\\Roaming\\Alarmony');
   });
 });

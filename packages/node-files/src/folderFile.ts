@@ -21,11 +21,13 @@ export function appDataFolder(
   env: Readonly<Record<string, string | undefined>>,
   home: string,
 ): string {
+  // That system's own separators, whichever system this runs on.
+  const p = platform === 'win32' ? path.win32 : path.posix;
   const base =
     platform === 'darwin'
-      ? path.join(home, 'Library', 'Application Support')
+      ? p.join(home, 'Library', 'Application Support')
       : platform === 'win32'
-        ? (env.APPDATA ?? path.join(home, 'AppData', 'Roaming'))
-        : (env.XDG_CONFIG_HOME ?? path.join(home, '.config'));
-  return path.join(base, 'Alarmony');
+        ? (env.APPDATA ?? p.join(home, 'AppData', 'Roaming'))
+        : (env.XDG_CONFIG_HOME ?? p.join(home, '.config'));
+  return p.join(base, 'Alarmony');
 }
