@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+#[cfg(any(target_os = "macos", test))]
 use std::time::{Duration, Instant};
 
 use crate::menu;
@@ -110,12 +111,15 @@ impl Prefs {
 }
 
 /// At most this many loads after the page crashes within `CRASH_WINDOW`; past that it is left to the user.
+#[cfg(any(target_os = "macos", test))]
 const CRASH_RELOADS: usize = 3;
+#[cfg(any(target_os = "macos", test))]
 const CRASH_WINDOW: Duration = Duration::from_secs(60);
 
 /// How long to wait before loading the page again after it crashed at `now`, given when it crashed before. Alarms and
 /// timers ring from the page, so a dead page in a hidden window would miss them without a word. One that keeps crashing
-/// is tried once a minute.
+/// is tried once a minute. Only macOS tells the app that the page crashed.
+#[cfg(any(target_os = "macos", test))]
 pub fn wait_after_crash(crashes: &mut Vec<Instant>, now: Instant) -> Duration {
     crashes.retain(|&t| now.duration_since(t) < CRASH_WINDOW);
     crashes.push(now);

@@ -26,6 +26,7 @@ pub struct Quit {
     /// The user is logging out or shutting down, which never waits on the question.
     no_question: AtomicBool,
     /// The system asked (the Dock's Quit, logging out, shutting down) and waits for an answer.
+    #[cfg(target_os = "macos")]
     system_waits: AtomicBool,
     page_ready: Mutex<Option<Sender<()>>>,
 }

@@ -30,7 +30,9 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Instant, SystemTime};
+#[cfg(target_os = "macos")]
+use std::time::Instant;
+use std::time::SystemTime;
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 
@@ -76,6 +78,8 @@ pub struct Desktop {
     quit: quit::Quit,
     /// The close note has been shown: once a run, before the first hide.
     close_note_shown: AtomicBool,
+    /// When the page crashed lately. Only macOS tells the app that the page's process ended (`page_died`).
+    #[cfg(target_os = "macos")]
     crashes: Mutex<Vec<Instant>>,
 }
 
@@ -424,6 +428,7 @@ fn setup(
         hold: Mutex::default(),
         quit: quit::Quit::default(),
         close_note_shown: AtomicBool::new(false),
+        #[cfg(target_os = "macos")]
         crashes: Mutex::default(),
         paths,
     });
