@@ -6,9 +6,10 @@
 - **Edit Timer** and **Edit Alarm** now work the same way: there is a **Done** button and no Cancel, your changes are kept however you close the editor (Done, Escape or a click outside), and one Undo takes the whole edit back. A time or length that doesn't read keeps the editor open on Done, and is left as it was on Escape.
 - **⌘↩** (**Ctrl+Enter** on Windows and Linux) saves or submits any open window from whichever field you are in, just like its main button. It does nothing while that button is greyed out, or when the button would overwrite something (**Keep Mine**, **Restore**).
 - In Safari, Tab reaches every button, checkbox and menu, a button you click takes the keyboard, and Backspace with nothing selected no longer goes back a page.
-- The desktop app is much smaller and uses less memory: it now runs on your system's own web view instead of bringing a copy of Chromium. Your clock, settings, snoozes and window place carry over the first time it starts. macOS may ask once more whether Alarmony may show notifications, and if you had **Open at login** on, check it under **System Settings › General › Login Items**.
-- If the page that rings your alarms stops, the desktop app keeps loading it again, once a minute after three quick tries; before, it gave up after three.
+- The desktop app is much smaller and uses less memory: it now runs on your system's own web view instead of bringing a copy of Chromium. Your clock, settings, snoozes and window place carry over the first time it starts. On a Mac it needs macOS 15.4 or later. macOS may ask once more whether Alarmony may show notifications, and if you had **Open at login** on, check it under **System Settings › General › Login Items**.
+- If the page that rings your alarms stops, the desktop app keeps loading it again, once a minute after three quick tries. Before, it gave up after three.
 - A ringing sound no longer breaks up while its tab is in the background.
+- A snoozed alarm, including a one-time one, now counts as on until its snooze has rung and you stop it. Quitting asks first, and the desktop app keeps your Mac awake so the snooze rings.
 
 ## 1.0.0
 
