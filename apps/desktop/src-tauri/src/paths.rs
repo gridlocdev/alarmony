@@ -118,9 +118,17 @@ mod tests {
             fixed_folder: Some("/temp/run/Alarmony".into()),
         };
         assert_eq!(paths(&[], true), check);
-        let given = paths(&[("ALARMONY_USER_DATA", "/profile"), ("ALARMONY_FOLDER", "/clock")], false);
-        assert_eq!((given.data.as_path(), given.overridden), (Path::new("/profile"), true));
-        assert_eq!(given.fixed_folder, Some("/clock".into()));
+        // Absolute paths on every system: on Windows "/profile" has no drive and would gain the current one.
+        let (profile, clock) = (std::env::temp_dir().join("profile"), std::env::temp_dir().join("clock"));
+        let given = paths(
+            &[
+                ("ALARMONY_USER_DATA", profile.to_str().unwrap()),
+                ("ALARMONY_FOLDER", clock.to_str().unwrap()),
+            ],
+            false,
+        );
+        assert_eq!((given.data.as_path(), given.overridden), (profile.as_path(), true));
+        assert_eq!(given.fixed_folder, Some(clock));
     }
 
     #[test]
