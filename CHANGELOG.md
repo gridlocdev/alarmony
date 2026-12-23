@@ -11,14 +11,32 @@
 - A ringing sound no longer breaks up while its tab is in the background.
 - A snoozed alarm, including a one-time one, now counts as on until its snooze has rung and you stop it. Quitting asks first, and the desktop app keeps your Mac awake so the snooze rings.
 
+## 1.1.0
+
+Alarmony in Firefox and Safari can now open a folder and show the clock in it, and the browser version starts even when the browser won't give it storage.
+
+### What's new
+
+- **Open Folder… in Firefox and Safari.** Pick a folder that holds `clock.json` and Alarmony shows it read-only: every timer, alarm and clock is there, its alarms and timers ring with **Stop** and **Snooze**, and **Export clock.json…** works. These browsers can't write to a folder, so the buttons and commands that would change it are disabled, and pointing at one says why. The desktop app can change it. **Use This Browser's Storage** goes back to the clock kept in the browser, which is left as it was.
+
+### Bugs fixed
+
+- Alarmony starts in a browser whose private storage refuses to open, such as some private windows, instead of showing "Alarmony couldn't start". The clock is kept for that tab, and a notice says nothing is saved after the tab closes.
+- A file saved by a newer Alarmony now shows the commands that would change it as disabled, with the reason, instead of refusing them after you choose them.
+
 ## 1.0.0
 
-- A world clock: add places by city name, rename them, and reorder them by key or by drag.
-- Alarms with repeat days, a label, a sound and snooze. They ring until you stop them, on every running copy that has Ring on this device turned on; one missed while Alarmony was closed shows as a notice.
-- A stopwatch with laps, and countdown timers with labels and presets, in the browser and as a desktop app. A timer without a label is named by its length ("5 min timer"), shows when it ends, and has **+1 min**, even once it is done.
-- On the desktop, closing the window keeps Alarmony in the menu bar with the soonest timer's time left, Stop and Snooze while something rings, and Open at login. Alarms due during sleep ring on wake.
-- Everything is saved to one `clock.json`: in a folder you pick on the desktop's first start, or in the browser's own storage. In Chrome and Edge the browser can use a folder too, and every browser can export and import `clock.json`.
-- Changes made in another window, on another device or from the command line show up within 15 seconds and merge with yours; Alarmony asks only when both changed the same thing. A file from a newer Alarmony is shown read-only and left as it is.
-- The `alarmony` command lists and changes clocks, alarms, timers, presets and the stopwatch from a terminal, with `--json` output.
-- Every action is in the ⌘K command menu, on right-click and behind the ⋯ button on each timer, alarm and clock (⇧F10 from the keyboard), with the shortcuts under ⌘/. Undo and redo take back any change.
-- Light and dark themes with AA contrast, and a 12- or 24-hour clock.
+The first release of Alarmony, a clock app for your desktop and your browser: timers, a stopwatch, alarms and a world clock, plus an `alarmony` command for the terminal. Everything lives in one plain `clock.json` in a folder you choose, so you can back it up, sync it, or read it with other tools.
+
+### What's new
+
+- **Timers.** Run as many as you like at once. Type a length the way you'd say it (`5`, `1h30m`, `25:00`), or start one in a click from your presets or 1, 3, 5 and 10 minutes. Each card shows a ring that empties, when it ends, and **Pause**, **Cancel** and **+1 min**. A timer without a label is named by its length, such as "5 min timer".
+- **Alarms.** Pick a time, the days it repeats, a label, one of eight sounds and whether it can snooze. An alarm with no days rings once, then turns itself off. Alarms follow your wall clock across time zones and daylight saving changes.
+- **A stopwatch with laps.** The fastest and slowest laps are marked once there are three, and the stopwatch keeps running when you close the window.
+- **A world clock.** Add places by city, region or abbreviation (`Tokyo`, `EST`), see each one's time on an analog face or in a list, and how far ahead or behind you it is.
+- **Ringing that's hard to miss.** The sound grows louder over 30 seconds, with **Stop** and **Snooze** in the window and a system notification. Anything that came due while Alarmony was closed rings if it was in the last 10 minutes, and leaves a "Missed" notice if it's older.
+- **Runs in the menu bar.** On the desktop, closing the window keeps Alarmony running so alarms still ring. The menu bar shows the soonest timer's time left, and its menu has **Stop** and **Snooze** while something rings. **Open at login** is in Settings.
+- **One file, shared safely.** Every change saves at once to `clock.json`. Put its folder in a synced folder to share your clock between computers. Changes from another window, device or the command line show up within 15 seconds and merge with yours; Alarmony asks only when both changed the same thing. In Chrome and Edge the browser version can use a folder too, and every browser can export and import `clock.json`.
+- **The `alarmony` command.** List and change clocks, alarms, timers, presets and the stopwatch from a terminal or a script, with `--json` output. `alarmony timer start 10m --wait` counts down in the terminal. The command runs from the source code for now (`just cli timers`).
+- **Keyboard first.** Every action is in the **⌘K** command menu, on right-click and behind the ⋯ button on each timer, alarm and clock, with every shortcut listed under **⌘/**. **⌘Z** takes back any change, even one made elsewhere.
+- **Light and dark themes.** Alarmony follows the system, or pick one in Settings, along with a 12- or 24-hour clock. Animations turn off when your system asks for reduced motion.
