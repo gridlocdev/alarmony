@@ -1,15 +1,48 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
 
-- On a Mac with iCloud Drive, the first start now offers **Use iCloud Drive/Alarmony**, a folder at the top of iCloud Drive, instead of Documents/Alarmony. Linux, Windows and a Mac with iCloud Drive off still offer Documents/Alarmony. An Alarmony folder you already use is left where it is.
-- **Edit Timer** and **Edit Alarm** now work the same way: there is a **Done** button and no Cancel, your changes are kept however you close the editor (Done, Escape or a click outside), and one Undo takes the whole edit back. A time or length that doesn't read keeps the editor open on Done, and is left as it was on Escape.
-- **⌘↩** (**Ctrl+Enter** on Windows and Linux) saves or submits any open window from whichever field you are in, just like its main button. It does nothing while that button is greyed out, or when the button would overwrite something (**Keep Mine**, **Restore**).
-- In Safari, Tab reaches every button, checkbox and menu, a button you click takes the keyboard, and Backspace with nothing selected no longer goes back a page.
-- The desktop app is much smaller and uses less memory: it now runs on your system's own web view instead of bringing a copy of Chromium. Your clock, settings, snoozes and window place carry over the first time it starts. On a Mac it needs macOS 15.4 or later. macOS may ask once more whether Alarmony may show notifications, and if you had **Open at login** on, check it under **System Settings › General › Login Items**.
-- If the page that rings your alarms stops, the desktop app keeps loading it again, once a minute after three quick tries. Before, it gave up after three.
-- A ringing sound no longer breaks up while its tab is in the background.
+### Before you update
+
+- **The Mac app needs macOS 15.4 or later.** It was macOS 13. On an older macOS, stay on Alarmony 1.1.0.
+- **On Windows, uninstall the old version before you install this one.** The new installer doesn't replace it, so you would end up with two copies of Alarmony. Uninstalling the old one keeps your settings and files.
+- **macOS may ask again about notifications.** The first time something rings, macOS may ask once more whether Alarmony may show notifications. Choose **Allow** to keep them.
+- **Check Open at login if you had it on.** On a Mac, look under **System Settings › General › Login Items**. On Windows, turn **Open at login** off and on again in Alarmony's Settings, so that it starts this version.
+- **On Linux, the AppImage needs Ubuntu 22.04 or a system at least as new.**
+- If you build the desktop app yourself, you now need [Rust](https://rustup.rs) 1.94 or newer and [what Tauri needs on your system](https://tauri.app/start/prerequisites/).
+
+### What's new
+
+- **Find out what a key does.** In the Keyboard Shortcuts window (**⌘/**), click **Press a Shortcut…** and press any key: the window shows which command it runs, without running it. Press Esc or click **Stop** to finish. It also stops by itself after 30 seconds without a key.
+- **Keep your clock in iCloud Drive.** On a Mac with iCloud Drive, the first start now offers **Use iCloud Drive/Alarmony**, a folder at the top of iCloud Drive, instead of Documents/Alarmony. Linux, Windows and a Mac with iCloud Drive off still offer Documents/Alarmony. An Alarmony folder you already use is left where it is.
+- **⌘↩ saves from any field.** **⌘↩** (**Ctrl+Enter** on Windows and Linux) saves or submits any open window from whichever field you are in, just like its main button. It does nothing while that button is greyed out, or when the button would overwrite something (**Keep Mine**, **Restore**).
+
+### Improvements
+
+- **A much smaller desktop app that uses less memory.** It now runs on your system's own web view instead of bringing a copy of Chromium. Your clock, settings, snoozes and window place carry over the first time it starts.
+- **Editing a timer and an alarm works the same way.** **Edit Timer** and **Edit Alarm** have a **Done** button and no Cancel. Your changes are kept however you close the editor (Done, Escape or a click outside), and one Undo takes the whole edit back. A time or length that doesn't read keeps the editor open on Done, and is left as it was on Escape.
+- **You can always see where the keyboard is.** The selected clock, alarm or timer shows a focus ring, the arrow keys move the selection and the ring together, and closing a dialog puts the keyboard back on the selected item.
+- **Controls match the rest of the app.** Dropdowns, checkboxes and the volume slider have Alarmony's own look in light and dark.
+- **Easier to see what is on.** The selected tab is filled with the accent colour. In dark mode, an alarm switch that is off shows clearly, and so does the ring on a timer that isn't running.
+- **Empty tabs say what goes there.** World Clock, Alarms and Timers each have one line about what you can add and the key that adds it.
+- **Clearer names.** A one-time alarm that has rung or is off says **Once** instead of "Never", a timer's menu says **Cancel Timer** instead of "Cancel", and a timer or preset without a label has the same name everywhere, such as "25 min timer".
+- **The ringing window says how long a snooze is.** The button reads "Snooze 9 min", for example, and a single alarm or timer is named once instead of twice.
+- **Add Clock stays in place as you type.** It has a **Done** button, and says what to try when nothing matches.
+- **Better on a phone.** Tab names stay on one line beside the **+**, and the right-click and command menus no longer show keyboard shortcuts on a touch screen.
+- **Restore unsaved changes shows what you'd restore.** It lists the clocks, alarms and timers those changes are about.
+- **The Keyboard Shortcuts window is easier to read.** Every key is written the same way, and long ones stay inside their column.
+- **Small labels where they help.** The stopwatch dial names its grey lap hand once there are laps, and the desktop status bar says "Folder:" before the folder's name.
+- **A file from a newer Alarmony tells you how to update.** The preset buttons look disabled, and the reason says to reload the page in a browser or get the latest desktop release.
+- **Changes from elsewhere arrive sooner while the window is closed.** The desktop app looks for them every 15 seconds, where a hidden window used to wait a minute.
+- **The desktop app keeps trying to recover.** If the page that rings your alarms stops, it is loaded again once a minute after three quick tries. Before, the app gave up after three.
+- If you build Alarmony yourself, `just install-desktop` offers to quit a running Alarmony, installs the new version and opens it again.
+
+### Bugs fixed
+
 - A snoozed alarm, including a one-time one, now counts as on until its snooze has rung and you stop it. Quitting asks first, and the desktop app keeps your Mac awake so the snooze rings.
+- A ringing sound no longer breaks up while its tab is in the background.
+- In Safari, Tab reaches every button, checkbox and menu, a button you click takes the keyboard, and Backspace with nothing selected no longer goes back a page.
+- With reduced motion on, menus and pop-ups take the keyboard as soon as they open.
 
 ## 1.1.0
 
